@@ -244,7 +244,7 @@ table.set .wbtn { padding: 2px 10px; }
     <section class="card">
       <h2>Cihaz tanımını kaldır</h2>
       <button id="btnWipeName" disabled style="width:100%">Cihaz tanımını kaldır</button>
-      <p class="hint" id="nickInfo">Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını "DUALTRON" yapar (komut 132). Ekranda görünen ad budur.</p>
+      <p class="hint" id="nickInfo">Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını "DUALTRON" yapar (komut 132). Ekranda görünen ad budur. Yazınca cihaz kendini kapatır.</p>
     </section>
 
     <section class="card">
@@ -591,7 +591,7 @@ $("btnWipeName").onclick = async () => {
   $("btnWipeName").disabled = true;
   try {
     await sendFrame(D.encodeModel("DUALTRON")[0], "cihaz adı DUALTRON yaz", true);
-    $("nickInfo").textContent = '"DUALTRON" gönderildi. Ekranı kapatıp açarak kontrol edin.';
+    $("nickInfo").textContent = '"DUALTRON" gönderildi. Cihaz kendini kapatacak.';
   } catch (e) {
     $("nickInfo").textContent = "Gönderilemedi: " + e.message;
   } finally { $("btnWipeName").disabled = !state.mode; }

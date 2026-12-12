@@ -90,7 +90,7 @@ BMS komutları, yazılım güncelleme. Gerçek New EY3'te model adı ve batarya 
 görünen ad, uygulamanın fabrika eşleştirmesinde yazdığı model adıdır. Şifresiz gönderilir:
 `AA 00 84 <uzunluk> <en fazla 10 karakter> <toplam> EE`. Sayfadaki "Cihaz tanımını kaldır" butonu
 bu adı "DUALTRON" yapar: `AA 00 84 08 44 55 41 4C 54 52 4F 4E 00 00 F5 EE`. Böylece önceki scooterdan
-kalan tanım silinir. **Gerçek New EY3'te doğrulandı:** ekrandaki ad bu komutla değişti.
+kalan tanım silinir. **Gerçek New EY3'te doğrulandı:** ekrandaki ad bu komutla değişti; yazıldığında cihaz kendini kapatır.
 (Uygulamada ayrıca komut 141 "takma ad" var ama New EY3'te ekranda görünen ad bu değil; sayfaya konmadı.)
 
 Sayfada kullanılmayan diğer yazma komutu: 137 sistem3 (voltaj adaptörü, NFC sıfırlama).
