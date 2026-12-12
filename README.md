@@ -8,6 +8,7 @@ tek dosyalık bir tarayıcı paneli (`index.html`). ESC tamir ve test tezgâhı 
 - Ayarlar: uygulamada bulunan bütün ayarlar (sistem, kullanıcı, kullanıcı 2, RGB ışık) okunur ve
   tek tek yazılabilir. Saat ayarı, yeniden başlatma.
 - **Cihaz tanımını kaldır:** önceki scooterdan kalan model adını siler, ekranın ve Bluetooth adını "DUALTRON" yapar.
+- **Şifre (kilit):** ekrana 4 haneli PIN konup kilitlenebilir, kilit kaldırılabilir. PIN zaten okunabildiği için gerçek güvenlik değil.
 
 > **Durum:** Gerçek bir New EY3'te bağlantı, model adı ve batarya voltajı yazma çalıştı. Diğer
 > ayar yazmaları ve canlı veri alanlarının ölçeği gerçek cihazda henüz karşılaştırılmadı.
@@ -38,7 +39,12 @@ Ekranın kilit şifresini **ekran değil, telefon uygulaması** kontrol ediyor: 
 ekrandan okuyup girilen 4 haneyle kendi içinde karşılaştırıyor. Yani kilit, gerçek bir güvenlik
 değil. Şifreli bir cihaza da normal bağlanılır, bütün veri ve ayarlar okunur; kayıtlı 4 haneli
 şifre bile kullanıcı ayarlarında (komut 2) düz olarak gelir. Panel bunu Cihaz kartında "Kayıtlı
-şifre" olarak gösterir. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.
+şifre" olarak gösterir.
+
+"Şifre (kilit)" kartından PIN de konabilir: panel kullanıcı yazma (komut 130) ile seçici baytı
+p1=32 yapıp PIN'i p6 (alt bayt) ve p7 (üst 6 bit) olarak yazar, sonra seçici p0=32, p3 bit7 = 1 ile
+kilidi açar. "Kilidi kaldır" aynı komutla p3 bit7 = 0 gönderir. Eski PIN gerekmez (uygulama da
+ekranı değil, kendini kontrol ediyor). Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.
 
 ## Protokol
 

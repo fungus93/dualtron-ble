@@ -247,6 +247,17 @@ table.set .wbtn { padding: 2px 10px; }
       <p class="hint" id="nickInfo">Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını "DUALTRON" yapar (komut 132). Ekranda görünen ad budur.</p>
     </section>
 
+    <section class="card">
+      <h2>Şifre (kilit)</h2>
+      <div class="row"><label>Durum</label><b id="pwState">–</b></div>
+      <div class="row"><label for="inPin">PIN (4 hane)</label><input id="inPin" inputmode="numeric" maxlength="4" style="width:90px" placeholder="0000"></div>
+      <div class="toggles" style="grid-template-columns: 1fr 1fr">
+        <button id="btnPinSet" disabled>Şifre koy</button>
+        <button id="btnPinOff" disabled>Kilidi kaldır</button>
+      </div>
+      <p class="hint" id="pinInfo">4 haneli PIN girip "Şifre koy" deyince ekran kilitlenir ve açılırken bu PIN sorulur. PIN'i not et: kaybolursa açmak zorlaşır. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.</p>
+    </section>
+
   </aside>
 
   <div class="content">
@@ -376,6 +387,18 @@ const D = {
     for (let i = 0; i < name.length; i++) f[4 + i] = name.charCodeAt(i);
     f[14] = D.sum(f); f[15] = 0xEE;
     return [f];
+  },
+  /* User password (cmd 130): selector p1=32, PIN in p6 (low) and p7 (high 6 bits), the rest 0. */
+  encodeUserPassword(pin) {
+    const p = new Array(11).fill(0);
+    p[1] = 32; p[6] = pin & 0xFF; p[7] = (pin >> 8) & 0x3F;
+    return D.encode(130, p);
+  },
+  /* Lock on/off (cmd 130): selector p0=32, lock bit in p3 (0x80), the read payload kept. */
+  encodeLock(userPayload, on) {
+    const p = userPayload.slice();
+    p[0] = 32; p[3] = on ? 0x80 : 0;
+    return D.encode(130, p);
   },
   ascii(a) { return Array.from(a, b => b >= 32 && b < 127 ? String.fromCharCode(b) : "·").join(""); },
   info(p) {
@@ -510,7 +533,7 @@ function start(mode) {
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
   $("btnConnect").disabled = true; $("btnStop").disabled = false;
-  $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false;
+  $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
   state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
   for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
@@ -530,7 +553,7 @@ function stop(keepBanner) {
   state.device = state.writeCh = state.notifyCh = null;
   if (dev) try { dev.gatt.disconnect(); } catch (_) {}
   $("btnConnect").disabled = !("bluetooth" in navigator); $("btnStop").disabled = true;
-  $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true;
+  $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true; $("btnPinSet").disabled = true; $("btnPinOff").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
   enableWrites();
   setConn("", "Bağlı değil");
@@ -572,6 +595,41 @@ $("btnWipeName").onclick = async () => {
   } catch (e) {
     $("nickInfo").textContent = "Gönderilemedi: " + e.message;
   } finally { $("btnWipeName").disabled = !state.mode; }
+};
+
+/* ===== Lock password ===== */
+function pinEnable() {
+  const on = !!state.mode && !!state.pl.user;
+  $("btnPinSet").disabled = !on || !/^\d{4}$/.test($("inPin").value);
+  $("btnPinOff").disabled = !on || !(state.user && state.user.password);
+}
+$("inPin").addEventListener("input", () => { $("inPin").value = $("inPin").value.replace(/\D/g, "").slice(0, 4); pinEnable(); });
+$("btnPinSet").onclick = async () => {
+  const pin = $("inPin").value;
+  if (!state.mode || !state.pl.user || !/^\d{4}$/.test(pin)) return;
+  if (!confirm(`Ekrana "${pin}" şifresi konsun ve kilit açılsın mı?\n\nAçılışta bu PIN sorulacak. PIN'i not edin.`)) return;
+  $("btnPinSet").disabled = true;
+  try {
+    await sendFrame(D.encodeUserPassword(+pin), `şifre ${pin} yaz`, true);
+    await new Promise(r => setTimeout(r, 300));
+    await sendFrame(D.encodeLock(state.pl.user, true), "kilit aç", true);
+    $("pinInfo").textContent = `"${pin}" gönderildi ve kilit açıldı. PIN'i not edin.`;
+    setTimeout(() => send(2), 700);
+  } catch (e) {
+    $("pinInfo").textContent = "Gönderilemedi: " + e.message;
+  } finally { pinEnable(); }
+};
+$("btnPinOff").onclick = async () => {
+  if (!state.mode || !state.pl.user) return;
+  if (!confirm("Kilit kaldırılsın mı? Ekran artık PIN sormaz.")) return;
+  $("btnPinOff").disabled = true;
+  try {
+    await sendFrame(D.encodeLock(state.pl.user, false), "kilit kaldır", true);
+    $("pinInfo").textContent = "Kilit kaldırıldı.";
+    setTimeout(() => send(2), 700);
+  } catch (e) {
+    $("pinInfo").textContent = "Gönderilemedi: " + e.message;
+  } finally { pinEnable(); }
 };
 
 /* ===== Receive ===== */
@@ -658,6 +716,8 @@ function showSettings() {
   if (u) {
     $("dLock").textContent = `şifre ${u.password ? "açık" : "kapalı"} · ${u.locked ? "kilitli" : "kilit açık"}`;
     $("dPassword").textContent = u.password ? String(u.userPassword).padStart(4, "0") : "yok (şifre kapalı)";
+    $("pwState").textContent = u.password ? `şifreli (${String(u.userPassword).padStart(4, "0")})` : "şifre yok";
+    pinEnable();
   }
 }
 
