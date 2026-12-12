@@ -37,7 +37,7 @@ adresten çalışır: `https://fungus93.github.io/dualtron-ble/`
 
 Kaynak: resmi Dualtron Android uygulamasının (3.1.0) incelenmesi. Uygulamanın kendisi bu repoda
 yok, yalnızca protokol bilgisi var. Bu, telefon ile ekran arasındaki Bluetooth protokolüdür;
-ekran ile kontrolcü arasındaki kablolu hat farklı olabilir. Gerçek bir New EY3'te model adı yazma çalıştı; canlı veri alanları gerçek cihazda henüz karşılaştırılmadı.
+ekran ile kontrolcü arasındaki kablolu hat farklı olabilir.
 
 - Servis `FE60`, yazma `FE61`, bildirim `FE62`. Model adı Device Information servisindeki
   üretici bilgisinden (`2A29`) okunur. Uygulama "EY3" içereni "NEW EY3", "EY4" içereni "EY4"
