@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dualtron BLE Paneli</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e2e2de;
+  --grid: #ececea;
+  --axis: #b9b9b4;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --speed: #257de0;     /* categorical slot 1 */
+  --current: #f47230;   /* categorical slot 2 */
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --accent: #257de0;
+  --accent-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2e2e2e;
+    --grid: #262626;
+    --axis: #4a4a4a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --speed: #338ced;
+    --current: #e76624;
+    --accent: #338ced;
+    --band-opacity: .25;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111;
+  --surface-1: #191919;
+  --border: #2e2e2e;
+  --grid: #262626;
+  --axis: #4a4a4a;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --speed: #338ced;
+  --current: #e76624;
+  --accent: #338ced;
+  --band-opacity: .25;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.viz-root {
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--surface-0);
+  color: var(--text-primary);
+}
+header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 12px 20px; background: var(--surface-1); border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 650; }
+.spacer { flex: 1; }
+button, select, input {
+  font: inherit; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px;
+}
+button { padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--axis); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.on { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input, select { padding: 5px 8px; }
+input[type=number] { width: 84px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border);
+  font-size: 13px; color: var(--text-secondary); white-space: nowrap;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); }
+.pill.ok .dot { background: var(--good); }
+.pill.warn .dot { background: var(--warning); }
+.pill.bad .dot { background: var(--critical); }
+
+main {
+  display: grid; grid-template-columns: 290px 1fr; gap: 16px;
+  padding: 16px 20px; max-width: 1400px; margin: 0 auto;
+}
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h2 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
+aside { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.row label { color: var(--text-secondary); }
+.assist { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.assist button { padding: 6px 0; }
+.toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.hint { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
+.hex { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--text-secondary); }
+
+.content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 4px; }
+.tile .unit { font-size: 15px; font-weight: 500; color: var(--text-secondary); margin-left: 4px; }
+.tile .sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 650; margin-top: 8px; }
+.status svg { flex: none; }
+
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.chart-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.chart-head .now { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 13px; }
+.chart { position: relative; height: 210px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart .grid line { stroke: var(--grid); stroke-width: 1; }
+.chart .axis text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .baseline { stroke: var(--axis); stroke-width: 1; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .brake-band { fill: var(--critical); opacity: var(--band-opacity, .10); }
+.chart .cross { stroke: var(--text-secondary); stroke-width: 1; }
+.chart .marker { stroke: var(--surface-1); stroke-width: 2; }
+.chart .empty { fill: var(--text-secondary); font-size: 13px; }
+.chart .demo-tag { fill: var(--text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .05em; }
+.tooltip {
+  position: absolute; pointer-events: none; z-index: 2;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  white-space: nowrap; display: none;
+}
+.tooltip .tv { display: flex; align-items: center; gap: 6px; }
+.tooltip .key { width: 12px; height: 2px; border-radius: 1px; }
+.tooltip strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tooltip .tt { color: var(--text-secondary); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.log { height: 220px; overflow: auto; margin: 0; padding: 8px 10px; background: var(--surface-0); border-radius: 6px; }
+.log .tx { color: var(--text-secondary); }
+table.data { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--grid); }
+table.data th { color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; background: var(--surface-1); }
+.table-wrap { max-height: 220px; overflow: auto; }
+.banner { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--warning); background: color-mix(in srgb, var(--warning) 12%, var(--surface-1)); margin: 12px 20px 0; display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tiles + .tiles { margin-top: -4px; }
+.tile .value.sm { font-size: 26px; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--text-secondary); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.set-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px 22px; }
+.set-group h3 { font-size: 13px; font-weight: 600; margin: 4px 0 6px; display: flex; justify-content: space-between; gap: 8px; }
+.set-state { font-weight: 400; color: var(--text-secondary); font-size: 12px; }
+table.set { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.set td { padding: 3px 4px; border-bottom: 1px solid var(--grid); }
+table.set td:first-child { color: var(--text-secondary); }
+table.set td.cur { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.set td:last-child { text-align: right; width: 1%; }
+table.set select, table.set input { padding: 2px 6px; max-width: 150px; }
+table.set input[type=color] { padding: 0 2px; width: 60px; height: 26px; }
+table.set .wbtn { padding: 2px 10px; }
+.flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.flag { padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); color: var(--text-secondary); }
+.flag.bad { border-color: var(--critical); color: var(--critical); font-weight: 600; }
+.flag.warn { border-color: var(--warning); color: var(--text-primary); font-weight: 600; }
+</style>
+</head>
+<body class="viz-root">
+
+<header>
+  <h1>Dualtron BLE Paneli</h1>
+  <span class="pill" title="Uygulamada aynı protokolü kullanan ekranlar">EY4 · New EY3</span>
+  <button id="btnConnect" class="primary">Bluetooth ile bağlan</button>
+  <button id="btnDemo">Demo (sahte ekran)</button>
+  <button id="btnStop" disabled>Durdur</button>
+  <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
+  <span class="spacer"></span>
+  <span class="pill" title="Gönderilen istek / gelen cevap">Giden <b id="stSent">0</b> · Gelen <b id="stRecv">0</b> · <b id="stRate">–</b></span>
+  <button id="btnTheme" title="Açık/koyu tema">Tema</button>
+</header>
+
+<div id="banner" class="banner"></div>
+
+<main>
+  <aside>
+    <section class="card">
+      <h2>Cihaz</h2>
+      <dl class="kv">
+        <dt>Bluetooth adı</dt><dd id="dName">–</dd>
+        <dt>Model (üretici bilgisi)</dt><dd id="dModel">–</dd>
+        <dt>Yazılım sürümü</dt><dd id="dFw">–</dd>
+        <dt>Donanım sürümü</dt><dd id="dHw">–</dd>
+        <dt>Kontrolcü tipi</dt><dd id="dCtrl">–</dd>
+        <dt>Ekran sürümü</dt><dd id="dDisp">–</dd>
+        <dt>EY4 tipi</dt><dd id="dType">–</dd>
+        <dt>En yüksek hız</dt><dd id="dMaxSpeed">–</dd>
+        <dt>Yolculuk süresi</dt><dd id="dTripMin">–</dd>
+        <dt>Şifre / kilit</dt><dd id="dLock">–</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Okuma</h2>
+      <div class="row"><label for="inPeriod">Canlı veri aralığı (ms)</label><input id="inPeriod" type="number" min="200" max="10000" step="100" value="1000"></div>
+      <div class="row"><label for="inSlow">Sıcaklık/ayar aralığı (s)</label><input id="inSlow" type="number" min="2" max="120" step="1" value="10"></div>
+      <button id="btnReadSettings" disabled style="width:100%">Ayarları şimdi oku</button>
+      <p class="hint">Panel cihaza yalnızca "Yaz" butonlarına basınca yazar. Uygulama canlı veriyi saniyede bir ister.</p>
+    </section>
+
+    <section class="card">
+      <h2>Ekran / model adı</h2>
+      <div class="row"><label for="selNameCmd">Komut</label><select id="selNameCmd">
+        <option value="132">Model adı (132)</option>
+        <option value="141">Takma ad (141)</option>
+      </select></div>
+      <div class="row"><label for="inNick">Yeni ad</label><input id="inNick" maxlength="31" style="width:150px" placeholder="harf, rakam, boşluk"></div>
+      <div class="toggles" style="grid-template-columns: 1fr 1fr">
+        <button id="btnNickRead" disabled>Oku</button>
+        <button id="btnNickWrite" disabled>Ekrana yaz</button>
+      </div>
+      <p class="hint" id="nickInfo">En fazla 31 karakter: harf, rakam, boşluk. 10 karakterden uzun ad 10'arlık paketlerle gider.</p>
+      <p class="hint"><b>Model adı (132):</b> uygulama fabrika eşleştirmesinde scooter modelinin kısa adını (en fazla 10 karakter) bununla yazıyor. Bluetooth adı bu adla başlıyor, sonuna MAC adresinin son 6 hanesi ekleniyor. <b>Takma ad (141):</b> kullanıcının verdiği ad. İkisi de şifresiz gider, uygulama da öyle gönderiyor. Ekranda görünen ad model adı (New EY3'te denendi, değişti).</p>
+    </section>
+
+    <section class="card" id="demoCard" hidden>
+      <h2>Demo ekran</h2>
+      <div class="toggles" style="grid-template-columns: 1fr 1fr 1fr; margin-top:0">
+        <button id="dGas" aria-pressed="false">Gaz</button>
+        <button id="dBrake" aria-pressed="false">Fren</button>
+        <button id="dErr" aria-pressed="false">Hall hata</button>
+      </div>
+      <p class="hint">Veriler simüle edilir. Gerçek scooter ölçümü değildir. Demo da şifreli paket üretir, panel bunları gerçek cihazdaki gibi çözer.</p>
+    </section>
+  </aside>
+
+  <div class="content">
+    <div class="tiles">
+      <section class="card tile">
+        <div class="label">Hız</div>
+        <div class="value"><span id="vSpeed">–</span><span class="unit">km/h</span></div>
+        <div class="sub" id="vSpeedSub">vites –</div>
+      </section>
+      <section class="card tile">
+        <div class="label">Akım</div>
+        <div class="value"><span id="vCurrent">–</span><span class="unit">A</span></div>
+        <div class="sub" id="vCurMax">en yüksek –</div>
+      </section>
+      <section class="card tile">
+        <div class="label">Voltaj</div>
+        <div class="value"><span id="vVolt">–</span><span class="unit">V</span></div>
+        <div class="sub" id="vPower">güç (ham) –</div>
+      </section>
+      <section class="card tile">
+        <div class="label">Batarya</div>
+        <div class="value"><span id="vBatt">–</span><span class="unit">%</span></div>
+        <div class="sub" id="vRange">menzil –</div>
+      </section>
+    </div>
+    <div class="tiles">
+      <section class="card tile">
+        <div class="label">Fren</div>
+        <div class="status" id="vBrake"></div>
+      </section>
+      <section class="card tile">
+        <div class="label">Hatalar</div>
+        <div class="status" id="vErr"></div>
+        <div class="flags" id="vFlags"></div>
+      </section>
+      <section class="card tile">
+        <div class="label">Sıcaklık</div>
+        <div class="value sm"><span id="vTemp">–</span><span class="unit">°C</span></div>
+        <div class="sub" id="vTempSub">motor –</div>
+      </section>
+      <section class="card tile">
+        <div class="label">Mesafe</div>
+        <div class="value sm"><span id="vTrip">–</span><span class="unit">km</span></div>
+        <div class="sub" id="vOdo">toplam –</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="toolbar" style="margin-bottom:10px">
+        <label for="selWindow" style="color:var(--text-secondary)">Zaman aralığı</label>
+        <select id="selWindow">
+          <option value="30">Son 30 s</option>
+          <option value="60" selected>Son 60 s</option>
+          <option value="300">Son 5 dk</option>
+        </select>
+        <span class="spacer"></span>
+        <button id="btnCsv">CSV indir</button>
+        <button id="btnClear">Temizle</button>
+      </div>
+      <div class="chart-head"><h3>Hız (km/h)</h3><span class="now" id="speedNow"></span></div>
+      <div class="chart" id="chartSpeed"></div>
+      <div class="chart-head" style="margin-top:14px"><h3>Akım (A)</h3><span class="now" id="curNow"></span></div>
+      <div class="chart" id="chartCurrent"></div>
+      <p class="hint">Kırmızı bantlar: cihazın fren bildirdiği anlar.</p>
+    </section>
+
+    <section class="card" id="setCard">
+      <div class="toolbar" style="margin-bottom:8px">
+        <h2 style="margin:0">Ayarlar</h2>
+        <span class="spacer"></span>
+        <label><input type="checkbox" id="cbConfirm" checked> Yazmadan önce sor</label>
+        <button id="btnTime" disabled>Saati bilgisayardan ayarla</button>
+        <button id="btnReboot" disabled>Ekranı yeniden başlat</button>
+      </div>
+      <p class="hint" style="margin:0 0 10px">Her satır tek bir ayardır. "Yaz" o grubu okunduğu gibi geri gönderir, yalnızca o alanı değiştirir (uygulama da böyle yapıyor), sonra grubu yeniden okur. Değerler ve bit yerleri Dualtron uygulamasından çıkarıldı. Gerçek New EY3'te model adı ve batarya voltajı denendi, çalıştı; diğerleri henüz denenmedi. Şifre, kilit, fabrika sıfırlama, BMS ve yazılım güncelleme bilerek eklenmedi.</p>
+      <div id="setGroups" class="set-groups"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar" style="margin-bottom:8px">
+        <h2 style="margin:0">Paketler</h2>
+        <span class="spacer"></span>
+        <label><input type="checkbox" id="cbTx"> TX göster</label>
+        <label><input type="checkbox" id="cbPause"> Duraklat</label>
+      </div>
+      <pre class="log hex" id="log"></pre>
+      <p class="hint">Her satır: kablodaki şifreli paket, ok işaretinden sonra komut ve çözülmüş 11 veri baytı.</p>
+      <p class="hint" id="dropInfo"></p>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ===== Dualtron BLE protocol (EY4 / New EY3), see README =====
+   Service 0xFE60, write 0xFE61, notify 0xFE62. 16 byte frames:
+   AA, seed, cmd, 11 payload bytes (each + secret(seed), mod 256), sum of bytes 1..13, EE. */
+const D = {
+  SERVICE: 0xfe60, WRITE: 0xfe61, NOTIFY: 0xfe62,
+  DEVINFO: 0x180a, MANUFACTURER: 0x2a29, SOFTWARE: 0x2a28, HARDWARE: 0x2a27,
+  LEN: 16,
+  CMD: { INFO: 0, SYSTEM: 1, USER: 2, LIGHT: 3, DEVICE2: 5, TEMP: 7, USER2: 10 },
+  CMD_NAMES: { 0: "canlı", 1: "sistem", 2: "kullanıcı", 3: "ışık", 5: "cihaz2", 7: "sıcaklık", 8: "BMS",
+               10: "kullanıcı2", 11: "BMS uyarı", 12: "BMS2", 13: "takma ad", 129: "sistem yaz", 130: "kullanıcı yaz", 131: "ışık yaz", 134: "saat yaz", 138: "kullanıcı2 yaz", 253: "yeniden başlat", 132: "model adı yaz", 141: "takma ad yaz" },
+  CONTROLLERS: ["Ruisa kare dalga", "Zhaoyi FOC", "Linou kare dalga", "Haibo FOC", "Haibo FOC 2"],
+  secret(seed) { return ((((seed + 33) * 73) ^ 169) & 249) & 0xFF; },
+  sum(f) { let s = 0; for (let i = 1; i <= 13; i++) s += f[i]; return s & 0xFF; },
+  encode(cmd, payload = [], seed = Math.floor(Math.random() * 10)) {
+    const f = new Uint8Array(16), k = D.secret(seed);
+    f[0] = 0xAA; f[1] = seed; f[2] = cmd;
+    for (let i = 0; i < 11; i++) f[3 + i] = ((payload[i] || 0) + k) & 0xFF;
+    f[14] = D.sum(f); f[15] = 0xEE;
+    return f;
+  },
+  decode(f) {
+    const k = D.secret(f[1]);
+    const p = Array.from({ length: 11 }, (_, i) => (f[3 + i] - k) & 0xFF);
+    return { seed: f[1], cmd: f[2], p, sumOk: f[14] === D.sum(f) };
+  },
+  NICK_WRITE: 141, NICK_READ: 13, MODEL_WRITE: 132,
+  /* Model short name (cmd 132, the app's factory bind): seed 0, NOT encrypted,
+     byte3 = length, bytes 4..13 = up to 10 ASCII chars. */
+  modelValid(name) { return /^[A-Za-z0-9 _-]{1,10}$/.test(name); },
+  encodeModel(name) {
+    const f = new Uint8Array(16);
+    f[0] = 0xAA; f[1] = 0; f[2] = D.MODEL_WRITE; f[3] = name.length;
+    for (let i = 0; i < name.length; i++) f[4 + i] = name.charCodeAt(i);
+    f[14] = D.sum(f); f[15] = 0xEE;
+    return [f];
+  },
+  /* Meter nickname (cmd 141): sent like the app does, seed 0 and NOT encrypted.
+     byte3 = (part << 5) | total length, bytes 4..13 = up to 10 ASCII chars of this part. */
+  nickValid(name) { return /^[A-Za-z0-9 ]{1,31}$/.test(name); },
+  encodeNick(name) {
+    const frames = [];
+    for (let part = 0; part * 10 < name.length; part++) {
+      const f = new Uint8Array(16);
+      f[0] = 0xAA; f[1] = 0; f[2] = D.NICK_WRITE;
+      f[3] = ((part & 7) << 5) | (name.length & 31);
+      const chunk = name.slice(part * 10, part * 10 + 10);
+      for (let i = 0; i < chunk.length; i++) f[4 + i] = chunk.charCodeAt(i);
+      f[14] = D.sum(f); f[15] = 0xEE;
+      frames.push(f);
+    }
+    return frames;
+  },
+  ascii(a) { return Array.from(a, b => b >= 32 && b < 127 ? String.fromCharCode(b) : "·").join(""); },
+  info(p) {
+    return {
+      brake: p[0] >> 7 & 1, hallErr: p[0] >> 6 & 1, throttleErr: p[0] >> 5 & 1,
+      controllerErr: p[0] >> 4 & 1, motorErr: p[0] >> 3 & 1,
+      safe: p[1] >> 7 & 1, battery: p[1] & 0x7F,
+      trip: (p[2] + (p[3] & 15) * 256) / 10, gear: p[3] >> 4 & 7,
+      odo: (p[3] >> 7) * 65536 + p[4] * 256 + p[5],
+      speed: p[6], power: p[7], current: p[8], voltage: p[9], range: p[10],
+    };
+  },
+  system(p) {
+    return {
+      poleCount: p[0] & 63, systemSpeedLimit: p[0] & 192, batteryVoltage: p[1] & 0x7F,
+      wheelSize: ((p[1] >> 7) * 256 + p[2]) / 10, enableCCS: p[4] >> 6 & 1, enablePAS: p[4] >> 7,
+      supportBatteryRange: p[5] >> 4 & 1, gears: (p[5] & 224) >> 5, batteryCapacity: p[6],
+      motorProtectTemp: p[10],
+    };
+  },
+  user(p) {
+    return {
+      speedLimit: p[2] & 0x7F, zeroStart: p[2] >> 7, password: p[3] >> 7, km: (p[3] >> 3 & 1) !== 1,
+      torque: p[3] & 7, brakeLevel: Math.min(5, (p[3] & 0x70) >> 4),
+      softStart: Math.min(5, p[4] & 7), abs: p[4] >> 3 & 1, screenLight: (p[4] & 0xE0) >> 5,
+      autoOff: p[5] & 31, eco: p[5] >> 5 & 1, cruise: p[5] >> 6 & 1, showVoltage: p[5] >> 7,
+      locked: !(p[7] >> 7), safeMode: p[8] & 31, assist: p[8] >> 7, preBmsCut: p[8] >> 6 & 1,
+    };
+  },
+  user2(p) {
+    return {
+      gearLever: p[2] & 15, chargingLight: p[2] >> 7 & 1, autoUnlock: p[2] >> 6 & 1,
+      avas: p[2] >> 5 & 1, tcs: p[2] >> 4 & 1, headlight: p[4] & 1, headlightLevel: p[4] >> 1,
+      btRemote: p[5] & 1, turboLegal: !(p[5] >> 1 & 1), autoResetLegal: p[5] >> 2 & 1,
+    };
+  },
+  device2(p) {
+    return { temp: p[0], tripMinutes: p[2] * 256 + p[1], maxSpeed: p[3], maxMotorTemp: p[6],
+             maxCtrlTemp: p[7], controller: p[8], displayVersion: p[9], ey4Type: p[10] };
+  },
+  temp(p) { return { motorTemp: p[9], motorTempOn: p[8] >> 6 & 1, motorTempNeg: p[8] >> 4 & 1 }; },
+  hex(a) { return Array.from(a, b => b.toString(16).toUpperCase().padStart(2, "0")).join(" "); },
+};
+
+/* Notifications can split or join frames: resync on AA ... EE */
+class FrameReader {
+  constructor() { this.buf = []; this.dropped = 0; }
+  feed(bytes) {
+    for (const b of bytes) this.buf.push(b);
+    const out = [];
+    while (this.buf.length >= D.LEN) {
+      if (this.buf[0] === 0xAA && this.buf[15] === 0xEE) out.push(Uint8Array.from(this.buf.splice(0, D.LEN)));
+      else { this.buf.shift(); this.dropped++; }
+    }
+    return out;
+  }
+}
+
+/* ===== State ===== */
+const $ = id => document.getElementById(id);
+const state = {
+  mode: null, device: null, writeCh: null, notifyCh: null,
+  fastTimer: null, slowTimer: null, chain: Promise.resolve(), pending: 0,
+  sent: 0, recv: 0, badSum: 0, started: 0,
+  t0: performance.now(), data: [], curMax: 0,
+  info: null, dev2: null, temp: null, user: null, user2: null, lastTemp: null,
+};
+const rx = new FrameReader();
+const MAX_POINTS = 6000;
+
+function setConn(cls, text) { $("connPill").className = "pill " + cls; $("connText").textContent = text; }
+function showBanner(text) { $("banner").textContent = text; $("banner").style.display = text ? "block" : "none"; }
+function setPressed(el, on) { el.classList.toggle("on", !!on); el.setAttribute("aria-pressed", on ? "true" : "false"); }
+
+if (!("bluetooth" in navigator)) {
+  $("btnConnect").disabled = true;
+  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz). Demo modu burada da çalışır.");
+}
+
+/* ===== Connection ===== */
+$("btnConnect").onclick = async () => {
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true, optionalServices: [D.SERVICE, D.DEVINFO] });
+  } catch (e) {
+    if (e.name !== "NotFoundError") showBanner("Cihaz seçilemedi: " + e.message);
+    return;
+  }
+  try {
+    setConn("warn", "Bağlanıyor…");
+    const gatt = await device.gatt.connect();
+    const svc = await gatt.getPrimaryService(D.SERVICE);
+    state.writeCh = await svc.getCharacteristic(D.WRITE);
+    state.notifyCh = await svc.getCharacteristic(D.NOTIFY);
+    state.notifyCh.addEventListener("characteristicvaluechanged",
+      e => onBytes(new Uint8Array(e.target.value.buffer, e.target.value.byteOffset, e.target.value.byteLength)));
+    await state.notifyCh.startNotifications();
+    state.device = device;
+    device.addEventListener("gattserverdisconnected", () => {
+      if (state.mode === "ble") { stop(); showBanner("Bluetooth bağlantısı koptu."); }
+    });
+    $("dName").textContent = device.name || "(adsız)";
+    readDeviceInfo(gatt);
+    start("ble");
+  } catch (e) {
+    setConn("bad", "Bağlanamadı");
+    showBanner(e.name === "NotFoundError"
+      ? "Bu cihazda Dualtron servisi (FE60) yok. Doğru cihazı seçtiğinizden emin olun."
+      : "Bağlanamadı: " + e.message);
+    try { device.gatt.disconnect(); } catch (_) {}
+  }
+};
+
+async function readDeviceInfo(gatt) {
+  try {
+    const svc = await gatt.getPrimaryService(D.DEVINFO);
+    for (const [uuid, id] of [[D.MANUFACTURER, "dModel"], [D.SOFTWARE, "dFw"], [D.HARDWARE, "dHw"]]) {
+      try {
+        const v = await (await svc.getCharacteristic(uuid)).readValue();
+        $(id).textContent = new TextDecoder().decode(v).replace(/\0+$/, "").trim() || "–";
+      } catch (_) {}
+    }
+  } catch (_) { /* no Device Information service: fine */ }
+}
+
+$("btnDemo").onclick = () => start("demo");
+$("btnStop").onclick = () => stop();
+
+function start(mode) {
+  if (state.mode) stop(true);
+  showBanner("");
+  state.mode = mode;
+  state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
+  state.chain = Promise.resolve();
+  $("btnConnect").disabled = true; $("btnDemo").disabled = true; $("btnStop").disabled = false;
+  $("btnReadSettings").disabled = false; $("btnNickRead").disabled = false; nickCheck();
+  $("btnTime").disabled = false; $("btnReboot").disabled = false;
+  state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
+  for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
+  enableWrites();
+  $("demoCard").hidden = mode !== "demo";
+  if (mode === "demo") { demo.reset(); for (const id of ["dName", "dModel", "dFw", "dHw"]) $(id).textContent = "demo"; }
+  setConn("warn", mode === "demo" ? "Demo: cevap bekleniyor" : "Bağlandı: cevap bekleniyor");
+  readSettings();
+  send(D.CMD.DEVICE2); send(D.CMD.TEMP);
+  fastTick();
+  state.slowTimer = setInterval(() => { send(D.CMD.DEVICE2); send(D.CMD.TEMP); },
+                                (parseInt($("inSlow").value, 10) || 10) * 1000);
+}
+
+function stop(keepBanner) {
+  const dev = state.device;
+  state.mode = null;
+  clearTimeout(state.fastTimer); clearInterval(state.slowTimer);
+  state.device = state.writeCh = state.notifyCh = null;
+  if (dev) try { dev.gatt.disconnect(); } catch (_) {}
+  $("btnConnect").disabled = !("bluetooth" in navigator); $("btnDemo").disabled = false; $("btnStop").disabled = true;
+  $("btnReadSettings").disabled = true; $("btnNickRead").disabled = true; $("btnNickWrite").disabled = true;
+  $("btnTime").disabled = true; $("btnReboot").disabled = true;
+  enableWrites();
+  setConn("", "Bağlı değil");
+}
+
+function readSettings() { send(D.CMD.SYSTEM); send(D.CMD.USER); send(D.CMD.USER2); send(D.CMD.LIGHT); }
+
+function fastTick() {
+  if (!state.mode) return;
+  if (state.pending < 4) send(D.CMD.INFO);    // skip a poll if the radio is behind
+  updateStats();
+  state.fastTimer = setTimeout(fastTick, Math.max(200, parseInt($("inPeriod").value, 10) || 1000));
+}
+
+/* Read request: the payload is all zero, so every payload byte on the wire is the secret. */
+function send(cmd) {
+  if (!state.mode) return;
+  sendFrame(D.encode(cmd), (D.CMD_NAMES[cmd] || cmd) + " iste", false);
+}
+function sendFrame(f, label, alwaysLog) {
+  if (!state.mode) return;
+  state.sent++; state.pending++;
+  if (alwaysLog || $("cbTx").checked) addLog("TX " + D.hex(f) + "  → " + label, true);
+  if (state.mode === "demo") {
+    setTimeout(() => { state.pending--; if (state.mode === "demo") onBytes(demo.answer(f)); }, 40);
+    return;
+  }
+  const ch = state.writeCh;
+  const p = state.chain.then(() => ch.properties.write ? ch.writeValueWithResponse(f) : ch.writeValueWithoutResponse(f));
+  state.chain = p.catch(e => { if (state.mode) showBanner("Yazma hatası: " + e.message); })
+    .finally(() => { state.pending--; });
+  return p;
+}
+
+/* ===== Meter nickname ===== */
+const nameModel = () => $("selNameCmd").value === "132";
+function nickCheck() {
+  const name = $("inNick").value.trim();
+  const model = nameModel();
+  $("inNick").maxLength = model ? 10 : 31;
+  const ok = model ? D.modelValid(name) : D.nickValid(name);
+  $("btnNickWrite").disabled = !state.mode || !ok;
+  $("inNick").setAttribute("aria-invalid", name && !ok ? "true" : "false");
+  if (name && !ok) $("nickInfo").textContent = model
+    ? "Model adı: en fazla 10 karakter; harf (Türkçe karakter yok), rakam, boşluk, - ve _."
+    : "Takma ad: en fazla 31 karakter; harf (Türkçe karakter yok), rakam ve boşluk.";
+  else if (name) $("nickInfo").textContent = `${name.length} karakter, ${model ? 1 : Math.ceil(name.length / 10)} paket gidecek.`;
+  else $("nickInfo").textContent = model ? "Model adı: en fazla 10 karakter, tek paket."
+    : "Takma ad: en fazla 31 karakter. 10 karakterden uzun ad 10'arlık paketlerle gider.";
+}
+$("inNick").addEventListener("input", nickCheck);
+$("selNameCmd").addEventListener("change", nickCheck);
+$("btnNickRead").onclick = () => send(D.NICK_READ);
+$("btnNickWrite").onclick = async () => {
+  const name = $("inNick").value.trim();
+  const model = nameModel();
+  if (!state.mode || !(model ? D.modelValid(name) : D.nickValid(name))) return;
+  const frames = model ? D.encodeModel(name) : D.encodeNick(name);
+  const what = model ? "model adı" : "takma adı";
+  if (!confirm(`Ekranın ${what} "${name}" olarak değiştirilsin mi?\n\n${frames.length} paket gönderilecek (komut ${model ? 132 : 141}).`)) return;
+  $("btnNickWrite").disabled = true;
+  try {
+    for (let i = 0; i < frames.length; i++) {
+      if (i) await new Promise(r => setTimeout(r, 300));   // the app sends parts back to back; a short gap is safer
+      await sendFrame(frames[i], `${what} yaz, parça ${i + 1}/${frames.length}`, true);
+    }
+    $("nickInfo").textContent = `"${name}" gönderildi. Ekranı kapatıp açarak kontrol edin.`;
+    if (!model) setTimeout(() => send(D.NICK_READ), 800);
+  } catch (e) {
+    $("nickInfo").textContent = "Gönderilemedi: " + e.message;
+  } finally { nickCheck(); }
+};
+
+/* ===== Receive ===== */
+function onBytes(bytes) {
+  for (const f of rx.feed(bytes)) {
+    const d = D.decode(f);
+    state.recv++;
+    if (!d.sumOk) state.badSum++;
+    addLog(`RX ${D.hex(f)}  → ${D.CMD_NAMES[d.cmd] || "cmd " + d.cmd}: ${D.hex(d.p)}${d.sumOk ? "" : "  (toplam tutmadı)"}`);
+    if (d.cmd === D.CMD.INFO) onInfo(D.info(d.p), f);
+    else if (GROUP_BY_CMD[d.cmd]) {
+      const g = GROUP_BY_CMD[d.cmd];
+      state.pl[g] = d.p;
+      if (g === "user") state.user = D.user(d.p);
+      renderGroup(g, d.cmd >= 128);
+      showSettings();
+    }
+    else if (d.cmd === D.CMD.DEVICE2) onDevice2(D.device2(d.p));
+    else if (d.cmd === D.CMD.TEMP) { state.temp = D.temp(d.p); showTemps(); }
+    else if (d.cmd === D.NICK_READ || d.cmd === D.NICK_WRITE || d.cmd === D.MODEL_WRITE)
+      // reply layout unknown (the app ignores it): show decrypted and raw payload, as text and hex
+      $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}) çözülmüş: ${D.hex(d.p)} "${D.ascii(d.p)}" · ham: ${D.hex(f.slice(3, 14))} "${D.ascii(f.slice(3, 14))}"`;
+    setConn("ok", state.mode === "demo" ? "Demo çalışıyor" : "Cihaz cevap veriyor");
+  }
+  const notes = [];
+  if (rx.dropped) notes.push(`Atılan bayt (AA…EE çerçevesi tutmadı): ${rx.dropped}`);
+  if (state.badSum) notes.push(`Toplamı tutmayan paket: ${state.badSum} (yine de çözüldü, uygulama da kontrol etmiyor)`);
+  $("dropInfo").textContent = notes.join(" · ");
+  updateStats();
+}
+
+function onInfo(i, f) {
+  state.info = i;
+  const t = (performance.now() - state.t0) / 1000;
+  const pt = { t, ...i, raw: D.hex(f) };
+  state.data.push(pt);
+  if (state.data.length > MAX_POINTS) state.data.splice(0, state.data.length - MAX_POINTS);
+  state.curMax = Math.max(state.curMax, i.current);
+  $("vSpeed").textContent = i.speed;
+  $("vSpeedSub").textContent = `vites ${i.gear}`;
+  $("vCurrent").textContent = i.current;
+  $("vCurMax").textContent = `en yüksek ${state.curMax} A`;
+  $("vVolt").textContent = i.voltage;
+  $("vPower").textContent = `güç (ham) ${i.power}`;
+  $("vBatt").textContent = i.battery;
+  $("vRange").textContent = `menzil ${i.range} km`;
+  $("vTrip").textContent = i.trip.toFixed(1);
+  $("vOdo").textContent = `toplam ${i.odo} km`;
+  setStatus($("vBrake"), i.brake ? ICON_WARN : ICON_OK, i.brake ? "Fren basılı" : "Serbest");
+  const errs = [["hallErr", "Hall"], ["throttleErr", "Gaz"], ["controllerErr", "Kontrolcü"], ["motorErr", "Motor"]];
+  const active = errs.filter(([k]) => i[k]).map(([, n]) => n);
+  setStatus($("vErr"), active.length ? ICON_BAD : ICON_OK, active.length ? active.join(", ") : "Yok");
+  const fl = $("vFlags"); fl.textContent = "";
+  for (const [k, n] of errs) {
+    const s = document.createElement("span"); s.className = "flag" + (i[k] ? " bad" : ""); s.textContent = n; fl.appendChild(s);
+  }
+  const s = document.createElement("span"); s.className = "flag" + (i.safe ? " warn" : ""); s.textContent = "Güvenli mod"; fl.appendChild(s);
+  scheduleDraw();
+}
+
+function onDevice2(d) {
+  // the app drops a controller temperature that jumps 30 or more, or reads 200 or more
+  d.tempValid = d.temp < 200 && (state.lastTemp === null || Math.abs(d.temp - state.lastTemp) < 30);
+  state.lastTemp = d.temp;
+  state.dev2 = d;
+  $("dCtrl").textContent = D.CONTROLLERS[d.controller] || `bilinmiyor (${d.controller})`;
+  $("dDisp").textContent = d.displayVersion;
+  $("dType").textContent = d.ey4Type;
+  showTemps(); showSettings();
+}
+
+function showTemps() {
+  const d = state.dev2, m = state.temp;
+  if (d) $("vTemp").textContent = d.tempValid && d.temp > 0 ? d.temp : "–";
+  const parts = [];
+  if (m) parts.push(m.motorTempOn ? `motor ${m.motorTempNeg ? "-" : ""}${m.motorTemp} °C` : "motor sensörü yok");
+  if (d) parts.push(`en yüksek kontrolcü ${d.maxCtrlTemp} · motor ${d.maxMotorTemp}`);
+  $("vTempSub").textContent = parts.join(" · ") || "motor –";
+}
+
+function showSettings() {
+  const d = state.dev2, u = state.user;
+  if (d) { $("dMaxSpeed").textContent = `${d.maxSpeed} km/h`; $("dTripMin").textContent = `${d.tripMinutes} dk`; }
+  if (u) $("dLock").textContent = `şifre ${u.password ? "açık" : "kapalı"} · ${u.locked ? "kilitli" : "kilit açık"}`;
+}
+
+function updateStats() {
+  $("stSent").textContent = state.sent;
+  $("stRecv").textContent = state.recv;
+  $("stRate").textContent = state.sent ? `%${Math.min(100, Math.round(100 * state.recv / state.sent))}` : "–";
+  if (state.mode && state.sent >= 5 && state.recv === 0) {
+    setConn("bad", "Cevap yok");
+    if (state.mode === "ble")
+      showBanner("Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).");
+  }
+}
+
+/* ===== Settings editor =====
+   Each group is read with its read command and written back whole with its write command,
+   changing one field at a time, the way the app does it. User settings (130) also carry a
+   selector byte (p0 or p1) that tells the display which field changed. */
+const GROUPS = {
+  sys:   { name: "Sistem",      read: 1,  write: 129 },
+  user:  { name: "Kullanıcı",   read: 2,  write: 130 },
+  user2: { name: "Kullanıcı 2", read: 10, write: 138 },
+  light: { name: "Işık (RGB)",  read: 3,  write: 131 },
+};
+const GROUP_BY_CMD = { 1: "sys", 129: "sys", 2: "user", 130: "user", 10: "user2", 138: "user2", 3: "light", 131: "light" };
+const ONOFF = [[1, "açık"], [0, "kapalı"]];
+const range = (a, b, step = 1, fmt = v => String(v)) => { const r = []; for (let v = a; v <= b + 1e-9; v += step) r.push([Math.round(v * 10) / 10, fmt(Math.round(v * 10) / 10)]); return r; };
+const bit = (v, n) => (v >> n) & 1;
+const setBit = (v, n, on) => on ? v | (1 << n) : v & ~(1 << n);
+const hexColor = (p, i) => "#" + [p[i], p[i + 1], p[i + 2]].map(x => x.toString(16).padStart(2, "0")).join("");
+
+/* g: group · sel: [index, value] selector for user writes · get(p) → value · set(p, v) mutates a copy */
+const FIELDS = [
+  // --- System (cmd 1 / 129) ---
+  { g: "sys", id: "volt", label: "Batarya voltajı", unit: "V", opts: [36, 48, 52, 60, 72, 84].map(v => [v, v + " V"]),
+    get: p => p[1] & 0x7F, set: (p, v) => { p[1] = v | (p[1] & 0x80); } },
+  { g: "sys", id: "cap", label: "Batarya kapasitesi", unit: "Ah", num: [1, 255],
+    get: p => p[6], set: (p, v) => { p[6] = v; } },
+  { g: "sys", id: "wheel", label: "Jant", unit: "inç", opts: range(8, 15, 0.1, v => v.toFixed(1) + " inç"),
+    get: p => ((p[1] >> 7) * 256 + p[2]) / 10,
+    set: (p, v) => { const w = Math.round(v * 10); p[1] = ((w >> 1) & 0x80) | (p[1] & 0x7F); p[2] = w & 0xFF; } },
+  { g: "sys", id: "poles", label: "Motor kutup sayısı", opts: range(5, 30),
+    get: p => p[0] & 63, set: (p, v) => { p[0] = v | (p[0] & 192); } },
+  { g: "sys", id: "sysSpeed", label: "Sistem hız limiti", opts: [[0, "kapalı"], [64, "25 km/h"], [128, "20 km/h"], [192, "24 km/h (ekran sürümü ≥ 2)"]],
+    get: p => p[0] & 192, set: (p, v) => { p[0] = (p[0] & ~192 & 0xFF) | v; } },
+  { g: "sys", id: "maxGear", label: "Vites sayısı (en fazla)", opts: range(1, 7),
+    get: p => (p[5] & 224) >> 5, set: (p, v) => { p[5] = (v << 5) | (p[5] & ~224 & 0xFF); } },
+  { g: "sys", id: "rangeShow", label: "Menzil göstergesi", opts: ONOFF,
+    get: p => bit(p[5], 4), set: (p, v) => { p[5] = setBit(p[5], 4, v); } },
+  { g: "sys", id: "ccs", label: "CCS", opts: ONOFF, get: p => bit(p[4], 6), set: (p, v) => { p[4] = setBit(p[4], 6, v); } },
+  { g: "sys", id: "pas", label: "PAS", opts: ONOFF, get: p => bit(p[4], 7), set: (p, v) => { p[4] = setBit(p[4], 7, v); } },
+  { g: "sys", id: "protect", label: "Motor koruma sıcaklığı", unit: "°C", num: [0, 255],
+    get: p => p[10], set: (p, v) => { p[10] = v; } },
+  { g: "sys", id: "rp1", label: "Menzil parametresi 1", num: [0, 255], get: p => p[7], set: (p, v) => { p[7] = v; } },
+  { g: "sys", id: "rp2", label: "Menzil parametresi 2", num: [0, 255], get: p => p[8], set: (p, v) => { p[8] = v; } },
+  { g: "sys", id: "rp3", label: "Menzil parametresi 3", num: [0, 255], get: p => p[9], set: (p, v) => { p[9] = v; } },
+
+  // --- User (cmd 2 / 130), selector byte as the app sends it ---
+  { g: "user", id: "topSpeed", label: "Hız limiti", unit: "km/h", num: [1, 127], sel: [0, 1],
+    get: p => p[2] & 0x7F, set: (p, v) => { p[2] = v; } },
+  { g: "user", id: "zeroStart", label: "Sıfırdan kalkış", opts: ONOFF, sel: [0, 2],
+    get: p => bit(p[2], 7), set: (p, v) => { p[2] = v ? 128 : 0; } },
+  { g: "user", id: "torque", label: "Tork", opts: [[1, "1"], [2, "2"], [3, "3 (tırmanma)"]], sel: [0, 4],
+    get: p => p[3] & 7, set: (p, v) => { p[3] = v; } },
+  { g: "user", id: "km", label: "Birim", opts: [[1, "km"], [0, "mil"]], sel: [0, 8],
+    get: p => bit(p[3], 3) ? 0 : 1, set: (p, v) => { p[3] = v ? 0 : 8; } },
+  { g: "user", id: "brake", label: "Elektronik fren (EBS)", opts: [[0, "kapalı"], [1, "1 (zayıf)"], [2, "2"], [3, "3"], [4, "4"], [5, "5 (güçlü)"]], sel: [0, 16],
+    get: p => Math.min(5, (p[3] & 0x70) >> 4), set: (p, v) => { p[3] = v << 4; } },
+  { g: "user", id: "soft", label: "Yumuşak kalkış", opts: range(0, 5), sel: [0, 64],
+    get: p => Math.min(5, p[4] & 7), set: (p, v) => { p[4] = v; } },
+  { g: "user", id: "abs", label: "ABS", opts: ONOFF, sel: [0, 128],
+    get: p => bit(p[4], 3), set: (p, v) => { p[4] = v ? 8 : 0; } },
+  { g: "user", id: "backlight", label: "Ekran parlaklığı", opts: range(1, 5), sel: [1, 1],
+    get: p => (p[4] & 0xE0) >> 5, set: (p, v) => { p[4] = v << 5; } },
+  { g: "user", id: "autoOff", label: "Otomatik kapanma", unit: "dk", opts: range(1, 30), sel: [1, 2],
+    get: p => p[5] & 31, set: (p, v) => { p[5] = v; } },
+  { g: "user", id: "eco", label: "Eco", opts: ONOFF, sel: [1, 4],
+    get: p => bit(p[5], 5), set: (p, v) => { p[5] = v ? 32 : 0; } },
+  { g: "user", id: "cruise", label: "Cruise", opts: ONOFF, sel: [1, 8],
+    get: p => bit(p[5], 6), set: (p, v) => { p[5] = v ? 64 : 0; } },
+  { g: "user", id: "showType", label: "Göstergede", opts: [[1, "voltaj"], [2, "batarya %"], [3, "menzil"], [4, "toplam km"], [5, "yolculuk km"]], sel: [1, 16],
+    get: p => p[10] & 1 ? 3 : p[10] & 2 ? 5 : p[10] & 4 ? 4 : bit(p[5], 7) ? 1 : 2,
+    set: (p, v) => {
+      const base = p[10] & 248;
+      if (v === 1) { p[5] = 128; p[10] = base; } else if (v === 2) { p[5] = 0; p[10] = base; }
+      else p[10] = base | ({ 3: 1, 4: 4, 5: 2 })[v];
+    } },
+  { g: "user", id: "tron", label: "Çekiş modu (Tron)", opts: [[0, "çift motor"], [1, "arka"], [2, "ön"], [3, "varsayılan"]], sel: [1, 16],
+    get: p => ({ 48: 0, 16: 1, 32: 2 })[p[10] & 48] ?? 3,
+    set: (p, v) => { p[10] = (p[10] & 207) | [48, 16, 32, 0][v]; } },
+  { g: "user", id: "safe", label: "Güvenli mod", opts: [[0, "kapalı"], ...range(1, 30, 1, v => String(v * 10))], sel: [1, 128],
+    get: p => p[8] & 31, set: (p, v) => { p[8] = v; } },
+  { g: "user", id: "dangerous", label: "\"Dangerous\" biti (anlamı bilinmiyor)", opts: ONOFF, sel: [1, 128],
+    get: p => bit(p[0], 6), set: (p, v) => { p[7] = v ? 64 : 0; } },
+  { g: "user", id: "assist", label: "Asist modu", opts: ONOFF, sel: null,
+    get: p => bit(p[8], 7), set: (p, v) => { p[8] = v ? 128 : 0; } },
+  { g: "user", id: "preBms", label: "BMS kesmesini önle", opts: ONOFF, sel: [1, 0],
+    get: p => bit(p[8], 6), set: (p, v) => { p[8] = v ? 96 : 32; } },
+  { g: "user", id: "weight", label: "Sürücü kilosu", unit: "kg", num: [0, 127], sel: [1, 0],
+    get: p => p[9] & 0x7F, set: (p, v) => { p[9] = (v & 0x7F) | 0x80; } },
+
+  // --- User 2 (cmd 10 / 138) ---
+  { g: "user2", id: "rear", label: "Arka motor / Tron efekti", unit: "%", opts: range(5, 100),
+    get: p => p[0], set: (p, v) => { p[0] = v; } },
+  { g: "user2", id: "front", label: "Ön motor / Tron efekti", unit: "%", opts: range(5, 100),
+    get: p => p[1], set: (p, v) => { p[1] = v; } },
+  { g: "user2", id: "gearLever", label: "Vites (kol)", opts: range(0, 5),
+    get: p => p[2] & 15, set: (p, v) => { p[2] = (p[2] & 240) | v; } },
+  { g: "user2", id: "tcs", label: "TCS (çekiş kontrolü)", opts: ONOFF, get: p => bit(p[2], 4), set: (p, v) => { p[2] = setBit(p[2], 4, v); } },
+  { g: "user2", id: "avas", label: "AVAS (yaya uyarı sesi)", opts: ONOFF, get: p => bit(p[2], 5), set: (p, v) => { p[2] = setBit(p[2], 5, v); } },
+  { g: "user2", id: "autoUnlock", label: "Yaklaşınca kilit açma", opts: ONOFF, get: p => bit(p[2], 6), set: (p, v) => { p[2] = setBit(p[2], 6, v); } },
+  { g: "user2", id: "chargeLight", label: "Şarj ışığı", opts: ONOFF, get: p => bit(p[2], 7), set: (p, v) => { p[2] = setBit(p[2], 7, v); } },
+  { g: "user2", id: "hxs", label: "Yakınlık mesafesi", opts: [[0, "kapalı"], ...range(3, 20, 1, v => (v * 10) + "")],
+    get: p => p[3], set: (p, v) => { p[3] = v; } },
+  { g: "user2", id: "headlight", label: "Far", opts: ONOFF, get: p => bit(p[4], 0), set: (p, v) => { p[4] = setBit(p[4], 0, v); } },
+  { g: "user2", id: "headLevel", label: "Far seviyesi", opts: range(1, 5),
+    get: p => p[4] >> 1, set: (p, v) => { p[4] = (v << 1) | 1; } },
+  { g: "user2", id: "btRemote", label: "Bluetooth kumanda", opts: ONOFF, get: p => bit(p[5], 0), set: (p, v) => { p[5] = setBit(p[5], 0, v); } },
+  { g: "user2", id: "turboLegal", label: "Turboda yasal hız", opts: ONOFF,
+    get: p => bit(p[5], 1) ? 0 : 1, set: (p, v) => { p[5] = setBit(p[5], 1, !v); } },
+  { g: "user2", id: "autoReset", label: "Yasal hızı otomatik sıfırla", opts: ONOFF, get: p => bit(p[5], 2), set: (p, v) => { p[5] = setBit(p[5], 2, v); } },
+  { g: "user2", id: "legal", label: "Yasal hız", opts: [[8, "25 km/h"], [16, "20 km/h"], [24, "24 km/h"], [0, "ayarsız"]],
+    get: p => p[5] & 24, set: (p, v) => { p[5] = (p[5] & ~24 & 0xFF) | v; } },
+
+  // --- Light (cmd 3 / 131) ---
+  { g: "light", id: "lightOn", label: "Işık", opts: ONOFF, get: p => bit(p[0], 7), set: (p, v) => { p[0] = setBit(p[0], 7, v); } },
+  { g: "light", id: "lightSingle", label: "Tek renk", opts: ONOFF, get: p => bit(p[0], 6), set: (p, v) => { p[0] = setBit(p[0], 6, v); } },
+  { g: "light", id: "lightMode", label: "Işık modu", num: [0, 63], get: p => p[0] & 63, set: (p, v) => { p[0] = (p[0] & 192) | v; } },
+  { g: "light", id: "lightSpeed", label: "Işık hızı", num: [0, 255], get: p => p[1], set: (p, v) => { p[1] = v; } },
+  ...[2, 5, 8].map((i, n) => ({ g: "light", id: "color" + (n + 1), label: `Renk ${n + 1}`, color: true,
+    get: p => hexColor(p, i),
+    set: (p, v) => { p[i] = parseInt(v.slice(1, 3), 16); p[i + 1] = parseInt(v.slice(3, 5), 16); p[i + 2] = parseInt(v.slice(5, 7), 16); } })),
+];
+
+state.pl = { sys: null, user: null, user2: null, light: null };
+const dirty = new Set();
+
+function fmtValue(f, v) {
+  if (f.color) return v;
+  if (f.opts) { const o = f.opts.find(([x]) => x === v); return o ? o[1] : `? (${v})`; }
+  return `${v}${f.unit ? " " + f.unit : ""}`;
+}
+
+function buildSettings() {
+  const host = $("setGroups"); host.textContent = "";
+  for (const [g, G] of Object.entries(GROUPS)) {
+    const box = document.createElement("div"); box.className = "set-group";
+    const h = document.createElement("h3"); h.textContent = `${G.name} (oku ${G.read}, yaz ${G.write})`;
+    const st = document.createElement("span"); st.className = "set-state"; st.id = "st_" + g; st.textContent = "okunmadı";
+    h.appendChild(st);
+    box.appendChild(h);
+    const tbl = document.createElement("table"); tbl.className = "set";
+    for (const f of FIELDS.filter(x => x.g === g)) {
+      const tr = document.createElement("tr");
+      const tdL = document.createElement("td"); tdL.textContent = f.label;
+      const tdC = document.createElement("td"); tdC.className = "cur"; tdC.id = "cur_" + f.id; tdC.textContent = "–";
+      const tdI = document.createElement("td");
+      let inp;
+      if (f.opts) {
+        inp = document.createElement("select");
+        for (const [v, l] of f.opts) { const o = document.createElement("option"); o.value = v; o.textContent = l; inp.appendChild(o); }
+      } else if (f.color) {
+        inp = document.createElement("input"); inp.type = "color";
+      } else {
+        inp = document.createElement("input"); inp.type = "number"; inp.min = f.num[0]; inp.max = f.num[1]; inp.step = 1;
+      }
+      inp.id = "in_" + f.id; inp.setAttribute("aria-label", f.label);
+      inp.addEventListener("input", () => dirty.add(f.id));
+      tdI.appendChild(inp);
+      const tdB = document.createElement("td");
+      const b = document.createElement("button"); b.textContent = "Yaz"; b.className = "wbtn"; b.disabled = true;
+      b.onclick = () => writeField(f);
+      tdB.appendChild(b);
+      tr.append(tdL, tdC, tdI, tdB);
+      tbl.appendChild(tr);
+    }
+    box.appendChild(tbl);
+    host.appendChild(box);
+  }
+}
+
+function renderGroup(g, fromWrite) {
+  const p = state.pl[g];
+  $("st_" + g).textContent = fromWrite ? "ekran yazmayı onayladı" : "okundu";
+  for (const f of FIELDS.filter(x => x.g === g)) {
+    const v = f.get(p);
+    $("cur_" + f.id).textContent = fmtValue(f, v);
+    const el = $("in_" + f.id);
+    if (f.opts && ![...el.options].some(o => o.value === String(v))) {   // value outside the app's list: show it anyway
+      const o = document.createElement("option"); o.value = v; o.textContent = `${v}${f.unit ? " " + f.unit : ""} (okunan)`; el.appendChild(o);
+    }
+    if (!dirty.has(f.id)) el.value = String(v);
+  }
+  enableWrites();
+}
+
+function enableWrites() {
+  for (const f of FIELDS) {
+    const b = $("in_" + f.id).closest("tr").querySelector(".wbtn");
+    b.disabled = !state.mode || !state.pl[f.g];
+  }
+}
+
+function frameFor(f, v) {
+  const p = state.pl[f.g].slice();
+  if (f.sel) p[f.sel[0]] = f.sel[1];
+  f.set(p, v);
+  return D.encode(GROUPS[f.g].write, p.map(x => x & 0xFF));
+}
+
+function writeField(f) {
+  if (!state.mode || !state.pl[f.g]) return;
+  const el = $("in_" + f.id);
+  let v = f.color ? el.value : Number(el.value);
+  if (f.num && (!Number.isInteger(v) || v < f.num[0] || v > f.num[1])) {
+    alert(`${f.label}: ${f.num[0]}–${f.num[1]} arası tam sayı girin.`); return;
+  }
+  const old = f.get(state.pl[f.g]);
+  if ($("cbConfirm").checked &&
+      !confirm(`${f.label}: ${fmtValue(f, old)} → ${fmtValue(f, v)}\n\nEkrana yazılsın mı? (komut ${GROUPS[f.g].write})`)) return;
+  sendFrame(frameFor(f, v), `${f.label} = ${fmtValue(f, v)} yaz`, true);
+  dirty.delete(f.id);
+  $("st_" + f.g).textContent = "yazıldı, cevap bekleniyor…";
+  setTimeout(() => send(GROUPS[f.g].read), 700);
+}
+
+/* Clock (cmd 134): hour, minute, second; the rest zero */
+$("btnTime").onclick = () => {
+  if (!state.mode) return;
+  const d = new Date();
+  sendFrame(D.encode(134, [d.getHours(), d.getMinutes(), d.getSeconds()]), `saat ${d.toLocaleTimeString("tr-TR")} yaz`, true);
+};
+/* Reboot (cmd 253): the app sends "cr" unencrypted after a random seed */
+$("btnReboot").onclick = () => {
+  if (!state.mode || !confirm("Ekran yeniden başlatılsın mı? (komut 253)")) return;
+  const f = new Uint8Array(16);
+  f[0] = 0xAA; f[1] = Math.floor(Math.random() * 10); f[2] = 253; f[3] = 99; f[4] = 114;
+  f[14] = D.sum(f); f[15] = 0xEE;
+  sendFrame(f, "yeniden başlat", true);
+};
+buildSettings();
+
+/* ===== Demo display (simulated, clearly marked) ===== */
+const demo = {
+  gas: false, brake: false, err: false, speed: 0, trip: 0, temp: 32,
+  reset() { this.speed = 0; this.trip = 0; this.temp = 32; state.lastTemp = null; },
+  nick: "DEMO SCOOTER",
+  /* Demo guess at how the display applies a user write: only the bits of the field the selector names */
+  mergeUser(w) {
+    const u = this.user.slice(), take = (i, m) => { u[i] = (u[i] & ~m & 0xFF) | (w[i] & m); };
+    const P0 = { 1: [[2, 0x7F]], 2: [[2, 0x80]], 4: [[3, 7]], 8: [[3, 8]], 16: [[3, 0x70]], 32: [[3, 0x80]], 64: [[4, 7]], 128: [[4, 8]] };
+    const P1 = { 1: [[4, 0xE0]], 2: [[5, 31]], 4: [[5, 32]], 8: [[5, 64]], 16: [[5, 0x80], [10, 0x37]], 128: [[8, 31], [7, 64]] };
+    const sel0 = w[0] !== u[0] && P0[w[0]], sel1 = w[1] !== u[1] && P1[w[1]];
+    if (sel0) sel0.forEach(([i, m]) => take(i, m));
+    else if (sel1) sel1.forEach(([i, m]) => take(i, m));
+    else if (w[1] === 0) { take(8, 0x60); take(9, 0xFF); }
+    else take(8, 0x80);
+    this.user = u;
+    return u;
+  },
+  system: [30, 84, 110, 0, 0x40, (3 << 5) | 0x10, 35, 0, 0, 0, 110],   // 84 V, 11.0 in, 3 gears
+  user: [0, 0, 45, (2 << 4) | 3, (1 << 5) | 8 | 2, 10, 0, 0x80, 0, 0x80 | 80, 48],
+  user2: [100, 100, 0x10 | 2, 0, 1 | (3 << 1), 0x08, 0, 0, 0, 0, 0],
+  light: [0x80 | 3, 20, 255, 0, 0, 0, 255, 0, 0, 0, 255],
+  answer(req) {
+    if (req[2] === D.MODEL_WRITE) {
+      this.model = String.fromCharCode(...req.slice(4, 4 + req[3]));
+      return D.encode(D.MODEL_WRITE, Array.from(req.slice(3, 14)));
+    }
+    if (req[2] === D.NICK_WRITE) {          // plain, not encrypted
+      const part = req[3] >> 5, len = req[3] & 31;
+      const chars = this.nick.padEnd(len, " ").slice(0, len).split("");
+      for (let i = 0; i < 10 && part * 10 + i < len; i++) chars[part * 10 + i] = String.fromCharCode(req[4 + i]);
+      this.nick = chars.join("");
+      return D.encode(D.NICK_WRITE, Array.from(req.slice(3, 14)));
+    }
+    const r = D.decode(req);
+    if (r.cmd === 253 || r.cmd === 134) return D.encode(r.cmd, []);
+    const wg = { 129: "system", 130: "user", 138: "user2", 131: "light" }[r.cmd];
+    if (wg) {
+      const p = r.p.slice();
+      if (wg === "user") return D.encode(r.cmd, this.mergeUser(r.p));
+      this[wg] = p;
+      return D.encode(r.cmd, p);
+    }
+    if (r.p.some(b => b !== 0)) console.warn("demo: request payload did not decrypt to zeros", r);
+    const rg = { 1: "system", 2: "user", 10: "user2", 3: "light" }[r.cmd];
+    if (rg) return D.encode(r.cmd, this[rg]);
+    if (r.cmd === D.NICK_READ)
+      return D.encode(D.NICK_READ, [this.nick.length, ...Array.from(this.nick.slice(0, 10), c => c.charCodeAt(0))]);
+    let p = new Array(11).fill(0);
+    if (r.cmd === D.CMD.INFO) {
+      const target = this.brake ? 0 : this.gas ? 45 : 0;
+      const prev = this.speed;
+      this.speed += (target - this.speed) * (this.brake ? 0.35 : 0.12) + (target ? (Math.random() - 0.5) : 0);
+      this.speed = Math.max(0, this.speed);
+      this.trip += this.speed / 3600;
+      const cur = this.brake || !this.gas ? 0 : Math.round(4 + Math.max(0, this.speed - prev) * 8 + Math.random() * 2);
+      const trip10 = Math.round(this.trip * 10), odo = 1234 + Math.floor(this.trip);
+      p = [(this.brake << 7) | (this.err << 6), 78, trip10 & 255, ((trip10 >> 8) & 15) | (2 << 4) | ((odo >> 16) << 7),
+           (odo >> 8) & 255, odo & 255, Math.round(this.speed), Math.min(100, cur * 3), cur, 70 - Math.round(cur / 8), 52];
+    } else if (r.cmd === D.CMD.DEVICE2) {
+      this.temp += this.gas ? 0.4 : -0.1; this.temp = Math.max(30, this.temp);
+      p = [Math.round(this.temp), 12, 0, 61, 0, 0, 55, 48, 3, 2, 0];
+    } else if (r.cmd === D.CMD.TEMP) {
+      p = [0, 0, 0, 0, 0, 0, 0, 0, 0x40, Math.round(this.temp + 6), 0];
+    }
+    return D.encode(r.cmd, p);
+  },
+};
+$("dGas").onclick = () => { demo.gas = !demo.gas; setPressed($("dGas"), demo.gas); };
+$("dBrake").onclick = () => { demo.brake = !demo.brake; setPressed($("dBrake"), demo.brake); };
+$("dErr").onclick = () => { demo.err = !demo.err; setPressed($("dErr"), demo.err); };
+
+/* ===== Tiles ===== */
+const ICON_OK = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--good)"/><path d="M6 10.5l2.6 2.6L14 7.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_BAD = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--critical)"/><path d="M10 5.5v5.5M10 14.2v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const ICON_WARN = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l9 16H1z" fill="var(--warning)"/><path d="M10 8v4.5M10 15v.1" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg>';
+function setStatus(el, icon, text) { el.innerHTML = icon; el.appendChild(document.createTextNode(text)); }
+
+/* ===== Log ===== */
+const LOG_MAX = 300;
+function addLog(text, isTx) {
+  if ($("cbPause").checked) return;
+  const log = $("log");
+  const line = document.createElement("div");
+  if (isTx) line.className = "tx";
+  line.textContent = `${((performance.now() - state.t0) / 1000).toFixed(2).padStart(8)}  ${text}`;
+  log.appendChild(line);
+  while (log.childElementCount > LOG_MAX) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+function clearData() { state.data = []; state.curMax = 0; $("log").textContent = ""; }
+$("btnClear").onclick = () => { clearData(); scheduleDraw(); };
+$("btnCsv").onclick = () => {
+  const head = "t_s,speed_kmh,current_a,voltage_v,power_raw,battery_pct,range_km,gear,trip_km,odo_km,brake,hall_err,throttle_err,controller_err,motor_err,safe,raw\n";
+  const rows = state.data.map(p => [p.t.toFixed(3), p.speed, p.current, p.voltage, p.power, p.battery, p.range, p.gear,
+    p.trip.toFixed(1), p.odo, p.brake, p.hallErr, p.throttleErr, p.controllerErr, p.motorErr, p.safe, p.raw].join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([head + rows + "\n"], { type: "text/csv" }));
+  a.download = `dualtron-ble-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/* ===== Charts (SVG, one axis each, shared time axis and crosshair) ===== */
+const SVGNS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function niceScale(v, minMax) {
+  const m = Math.max(v, minMax);
+  const raw = m / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = 10 * mag;
+  for (const k of [1, 2, 5]) if (k * mag >= raw) { step = k * mag; break; }
+  return { step, max: Math.ceil(m / step) * step };
+}
+class LineChart {
+  constructor(host, key, label, color, unit, minMax, nowEl) {
+    Object.assign(this, { host, key, label, color, unit, minMax, nowEl });
+    this.svg = svgEl("svg", { role: "img" }, host);
+    this.tip = document.createElement("div"); this.tip.className = "tooltip"; host.appendChild(this.tip);
+    this.pad = { l: 40, r: 12, t: 10, b: 22 };
+    host.addEventListener("pointermove", e => this.onMove(e));
+    host.addEventListener("pointerleave", () => setHover(null));
+  }
+  draw(points, tNow, win, demoMode) {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    const g = { w, h, x0: this.pad.l, x1: w - this.pad.r, y0: h - this.pad.b, y1: this.pad.t };
+    Object.assign(this, { g, points, tNow, win });
+    const svg = this.svg; svg.textContent = "";
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("aria-label", `${this.label} grafiği, son ${win} saniye`);
+    const scale = niceScale(points.reduce((m, p) => Math.max(m, p[this.key]), 0) * 1.05, this.minMax);
+    const X = t => g.x0 + (t - (tNow - win)) / win * (g.x1 - g.x0);
+    const Y = v => g.y0 - v / scale.max * (g.y0 - g.y1);
+    this.X = X; this.Y = Y;
+    const grid = svgEl("g", { class: "grid" }, svg), axis = svgEl("g", { class: "axis" }, svg);
+    for (let i = 0; i * scale.step <= scale.max + 1e-9; i++) {
+      const v = i * scale.step, y = Y(v);
+      if (i > 0) svgEl("line", { x1: g.x0, x2: g.x1, y1: y, y2: y }, grid);
+      svgEl("text", { x: g.x0 - 6, y: y + 4, "text-anchor": "end" }, axis).textContent = Number.isInteger(v) ? v : v.toFixed(1);
+    }
+    const tickStep = win <= 30 ? 5 : win <= 60 ? 10 : 60;
+    for (let s = 0; s <= win; s += tickStep)
+      svgEl("text", { x: X(tNow - s), y: h - 6, "text-anchor": s === 0 ? "end" : "middle" }, axis).textContent =
+        s === 0 ? "şimdi" : `-${s >= 60 ? (s / 60) + " dk" : s + " s"}`;
+    let bandStart = null;
+    for (let i = 0; i <= points.length; i++) {
+      const p = points[i];
+      if (p && p.brake && bandStart === null) bandStart = p.t;
+      if ((!p || !p.brake) && bandStart !== null) {
+        const end = p ? p.t : points[i - 1].t;
+        const xa = Math.max(g.x0, X(bandStart)), xb = Math.min(g.x1, X(end));
+        if (xb > xa) svgEl("rect", { class: "brake-band", x: xa, y: g.y1, width: Math.max(2, xb - xa), height: g.y0 - g.y1 }, svg);
+        bandStart = null;
+      }
+    }
+    svgEl("line", { class: "baseline", x1: g.x0, x2: g.x1, y1: g.y0, y2: g.y0 }, svg);
+    if (points.length > 1) {
+      let d = "";
+      for (const p of points) d += (d ? "L" : "M") + X(p.t).toFixed(1) + "," + Y(p[this.key]).toFixed(1);
+      svgEl("path", { class: "line", d, stroke: this.color }, svg);
+    } else {
+      svgEl("text", { class: "empty", x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2, "text-anchor": "middle" }, svg).textContent =
+        state.mode ? "Cevap bekleniyor…" : "Veri yok. Bluetooth ile bağlanın veya demoyu başlatın.";
+    }
+    if (demoMode) svgEl("text", { class: "demo-tag", x: g.x1, y: g.y1 + 10, "text-anchor": "end" }, svg).textContent = "DEMO · SİMÜLE VERİ";
+    const last = points[points.length - 1];
+    this.nowEl.textContent = last ? `şimdi ${last[this.key]} ${this.unit}` : "";
+    this.drawHover();
+  }
+  onMove(e) {
+    if (!this.g || !this.points || !this.points.length) return;
+    const x = e.clientX - this.host.getBoundingClientRect().left;
+    if (x < this.g.x0 || x > this.g.x1) { setHover(null); return; }
+    setHover(this.tNow - this.win + (x - this.g.x0) / (this.g.x1 - this.g.x0) * this.win);
+  }
+  drawHover() {
+    const old = this.svg.querySelector(".hover"); if (old) old.remove();
+    this.tip.style.display = "none";
+    if (hoverT === null || !this.points || !this.points.length) return;
+    const p = nearest(this.points, hoverT);
+    const x = this.X(p.t), y = this.Y(p[this.key]);
+    if (x < this.g.x0 - 1) return;
+    const hg = svgEl("g", { class: "hover" }, this.svg);
+    svgEl("line", { class: "cross", x1: x, x2: x, y1: this.g.y1, y2: this.g.y0 }, hg);
+    svgEl("circle", { class: "marker", cx: x, cy: y, r: 4.5, fill: this.color }, hg);
+    const tip = this.tip; tip.textContent = "";
+    const row = document.createElement("div"); row.className = "tv";
+    const key = document.createElement("span"); key.className = "key"; key.style.background = this.color;
+    const val = document.createElement("strong"); val.textContent = `${p[this.key]} ${this.unit}`;
+    row.append(key, val);
+    const meta = document.createElement("div"); meta.className = "tt";
+    meta.textContent = `${(this.tNow - p.t).toFixed(1)} s önce · vites ${p.gear} · ${p.voltage} V${p.brake ? " · fren" : ""}`;
+    tip.append(row, meta);
+    tip.style.display = "block";
+    const tw = tip.offsetWidth;
+    tip.style.left = (x + 12 + tw > this.g.w ? x - 12 - tw : x + 12) + "px";
+    tip.style.top = Math.max(0, Math.min(y - 20, this.g.h - tip.offsetHeight)) + "px";
+  }
+}
+function nearest(points, t) {
+  let lo = 0, hi = points.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (points[mid].t < t) lo = mid; else hi = mid; }
+  return Math.abs(points[lo].t - t) <= Math.abs(points[hi].t - t) ? points[lo] : points[hi];
+}
+let hoverT = null;
+function setHover(t) { hoverT = t; charts.forEach(c => c.drawHover()); }
+let charts = [];
+function makeCharts() {
+  $("chartSpeed").textContent = ""; $("chartCurrent").textContent = "";
+  const cs = getComputedStyle(document.body);
+  charts = [
+    new LineChart($("chartSpeed"), "speed", "Hız", cs.getPropertyValue("--speed").trim(), "km/h", 10, $("speedNow")),
+    new LineChart($("chartCurrent"), "current", "Akım", cs.getPropertyValue("--current").trim(), "A", 5, $("curNow")),
+  ];
+}
+let drawPending = false;
+function scheduleDraw() {
+  if (drawPending) return;
+  drawPending = true;
+  requestAnimationFrame(() => {
+    drawPending = false;
+    const win = parseInt($("selWindow").value, 10);
+    const tNow = (performance.now() - state.t0) / 1000;
+    const pts = state.data.filter(p => p.t >= tNow - win - 1);
+    for (const c of charts) c.draw(pts, tNow, win, state.mode === "demo");
+  });
+}
+$("selWindow").onchange = scheduleDraw;
+window.addEventListener("resize", scheduleDraw);
+setInterval(() => { if (state.mode) scheduleDraw(); }, 250);
+
+$("btnTheme").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  makeCharts(); scheduleDraw();
+};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { makeCharts(); scheduleDraw(); });
+
+setStatus($("vBrake"), "", "–"); setStatus($("vErr"), "", "–");
+makeCharts(); scheduleDraw();
+window.dualtronBle = { D, FrameReader, state, demo };   // for console debugging and tests
+</script>
+</body>
+</html>
