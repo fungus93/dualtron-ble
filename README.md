@@ -8,7 +8,6 @@ tek dosyalık bir tarayıcı paneli (`index.html`). ESC tamir ve test tezgâhı 
 - Ayarlar: uygulamada bulunan bütün ayarlar (sistem, kullanıcı, kullanıcı 2, RGB ışık) okunur ve
   tek tek yazılabilir. Saat ayarı, yeniden başlatma.
 - Ekranın model adı (ekranda ve Bluetooth listesinde görünen ad) değiştirilebilir.
-- Demo modu: donanımsız deneme, simüle veri açıkça işaretlenir.
 
 > **Durum:** Gerçek bir New EY3'te bağlantı, model adı ve batarya voltajı yazma çalıştı. Diğer
 > ayar yazmaları ve canlı veri alanlarının ölçeği gerçek cihazda henüz karşılaştırılmadı.

@@ -127,7 +127,6 @@ aside { display: flex; flex-direction: column; gap: 16px; }
 .chart .cross { stroke: var(--text-secondary); stroke-width: 1; }
 .chart .marker { stroke: var(--surface-1); stroke-width: 2; }
 .chart .empty { fill: var(--text-secondary); font-size: 13px; }
-.chart .demo-tag { fill: var(--text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .05em; }
 .tooltip {
   position: absolute; pointer-events: none; z-index: 2;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px;
@@ -206,7 +205,6 @@ table.set .wbtn { padding: 2px 10px; }
   <h1>Dualtron BLE Paneli</h1>
   <span class="pill model-pill" title="Uygulamada aynı protokolü kullanan ekranlar">EY4 · New EY3</span>
   <button id="btnConnect" class="primary">Bluetooth ile bağlan</button>
-  <button id="btnDemo">Demo (sahte ekran)</button>
   <button id="btnStop" disabled>Durdur</button>
   <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
   <span class="spacer"></span>
@@ -257,15 +255,6 @@ table.set .wbtn { padding: 2px 10px; }
       <p class="hint"><b>Model adı (132):</b> uygulama fabrika eşleştirmesinde scooter modelinin kısa adını (en fazla 10 karakter) bununla yazıyor. Bluetooth adı bu adla başlıyor, sonuna MAC adresinin son 6 hanesi ekleniyor. <b>Takma ad (141):</b> kullanıcının verdiği ad. İkisi de şifresiz gider, uygulama da öyle gönderiyor. Ekranda görünen ad model adı (New EY3'te denendi, değişti).</p>
     </section>
 
-    <section class="card" id="demoCard" hidden>
-      <h2>Demo ekran</h2>
-      <div class="toggles" style="grid-template-columns: 1fr 1fr 1fr; margin-top:0">
-        <button id="dGas" aria-pressed="false">Gaz</button>
-        <button id="dBrake" aria-pressed="false">Fren</button>
-        <button id="dErr" aria-pressed="false">Hall hata</button>
-      </div>
-      <p class="hint">Veriler simüle edilir. Gerçek scooter ölçümü değildir. Demo da şifreli paket üretir, panel bunları gerçek cihazdaki gibi çözer.</p>
-    </section>
   </aside>
 
   <div class="content">
@@ -483,11 +472,10 @@ const MAX_POINTS = 6000;
 
 function setConn(cls, text) { $("connPill").className = "pill " + cls; $("connText").textContent = text; }
 function showBanner(text) { $("banner").textContent = text; $("banner").style.display = text ? "block" : "none"; }
-function setPressed(el, on) { el.classList.toggle("on", !!on); el.setAttribute("aria-pressed", on ? "true" : "false"); }
 
 if (!("bluetooth" in navigator)) {
   $("btnConnect").disabled = true;
-  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz). Demo modu burada da çalışır.");
+  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz).");
 }
 
 /* ===== Connection ===== */
@@ -537,7 +525,6 @@ async function readDeviceInfo(gatt) {
   } catch (_) { /* no Device Information service: fine */ }
 }
 
-$("btnDemo").onclick = () => start("demo");
 $("btnStop").onclick = () => stop();
 
 function start(mode) {
@@ -546,15 +533,13 @@ function start(mode) {
   state.mode = mode;
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
-  $("btnConnect").disabled = true; $("btnDemo").disabled = true; $("btnStop").disabled = false;
+  $("btnConnect").disabled = true; $("btnStop").disabled = false;
   $("btnReadSettings").disabled = false; $("btnNickRead").disabled = false; nickCheck();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
   state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
   for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
   enableWrites();
-  $("demoCard").hidden = mode !== "demo";
-  if (mode === "demo") { demo.reset(); for (const id of ["dName", "dModel", "dFw", "dHw"]) $(id).textContent = "demo"; }
-  setConn("warn", mode === "demo" ? "Demo: cevap bekleniyor" : "Bağlandı: cevap bekleniyor");
+  setConn("warn", "Bağlandı: cevap bekleniyor");
   readSettings();
   send(D.CMD.DEVICE2); send(D.CMD.TEMP);
   fastTick();
@@ -568,7 +553,7 @@ function stop(keepBanner) {
   clearTimeout(state.fastTimer); clearInterval(state.slowTimer);
   state.device = state.writeCh = state.notifyCh = null;
   if (dev) try { dev.gatt.disconnect(); } catch (_) {}
-  $("btnConnect").disabled = !("bluetooth" in navigator); $("btnDemo").disabled = false; $("btnStop").disabled = true;
+  $("btnConnect").disabled = !("bluetooth" in navigator); $("btnStop").disabled = true;
   $("btnReadSettings").disabled = true; $("btnNickRead").disabled = true; $("btnNickWrite").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
   enableWrites();
@@ -593,10 +578,6 @@ function sendFrame(f, label, alwaysLog) {
   if (!state.mode) return;
   state.sent++; state.pending++;
   if (alwaysLog || $("cbTx").checked) addLog("TX " + D.hex(f) + "  → " + label, true);
-  if (state.mode === "demo") {
-    setTimeout(() => { state.pending--; if (state.mode === "demo") onBytes(demo.answer(f)); }, 40);
-    return;
-  }
   const ch = state.writeCh;
   const p = state.chain.then(() => ch.properties.write ? ch.writeValueWithResponse(f) : ch.writeValueWithoutResponse(f));
   state.chain = p.catch(e => { if (state.mode) showBanner("Yazma hatası: " + e.message); })
@@ -663,7 +644,7 @@ function onBytes(bytes) {
     else if (d.cmd === D.NICK_READ || d.cmd === D.NICK_WRITE || d.cmd === D.MODEL_WRITE)
       // reply layout unknown (the app ignores it): show decrypted and raw payload, as text and hex
       $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}) çözülmüş: ${D.hex(d.p)} "${D.ascii(d.p)}" · ham: ${D.hex(f.slice(3, 14))} "${D.ascii(f.slice(3, 14))}"`;
-    setConn("ok", state.mode === "demo" ? "Demo çalışıyor" : "Cihaz cevap veriyor");
+    setConn("ok", "Cihaz cevap veriyor");
     if (state.noReplyBanner) { showBanner(""); state.noReplyBanner = false; }
   }
   const notes = [];
@@ -967,78 +948,6 @@ $("btnReboot").onclick = () => {
 };
 buildSettings();
 
-/* ===== Demo display (simulated, clearly marked) ===== */
-const demo = {
-  gas: false, brake: false, err: false, speed: 0, trip: 0, temp: 32,
-  reset() { this.speed = 0; this.trip = 0; this.temp = 32; state.lastTemp = null; },
-  nick: "DEMO SCOOTER",
-  /* Demo guess at how the display applies a user write: only the bits of the field the selector names */
-  mergeUser(w) {
-    const u = this.user.slice(), take = (i, m) => { u[i] = (u[i] & ~m & 0xFF) | (w[i] & m); };
-    const P0 = { 1: [[2, 0x7F]], 2: [[2, 0x80]], 4: [[3, 7]], 8: [[3, 8]], 16: [[3, 0x70]], 32: [[3, 0x80]], 64: [[4, 7]], 128: [[4, 8]] };
-    const P1 = { 1: [[4, 0xE0]], 2: [[5, 31]], 4: [[5, 32]], 8: [[5, 64]], 16: [[5, 0x80], [10, 0x37]], 128: [[8, 31], [7, 64]] };
-    const sel0 = w[0] !== u[0] && P0[w[0]], sel1 = w[1] !== u[1] && P1[w[1]];
-    if (sel0) sel0.forEach(([i, m]) => take(i, m));
-    else if (sel1) sel1.forEach(([i, m]) => take(i, m));
-    else if (w[1] === 0) { take(8, 0x60); take(9, 0xFF); }
-    else take(8, 0x80);
-    this.user = u;
-    return u;
-  },
-  system: [30, 84, 110, 0, 0x40, (3 << 5) | 0x10, 35, 0, 0, 0, 110],   // 84 V, 11.0 in, 3 gears
-  user: [0, 0, 45, (2 << 4) | 3, (1 << 5) | 8 | 2, 10, 0, 0x80, 0, 0x80 | 80, 48],
-  user2: [100, 100, 0x10 | 2, 0, 1 | (3 << 1), 0x08, 0, 0, 0, 0, 0],
-  light: [0x80 | 3, 20, 255, 0, 0, 0, 255, 0, 0, 0, 255],
-  answer(req) {
-    if (req[2] === D.MODEL_WRITE) {
-      this.model = String.fromCharCode(...req.slice(4, 4 + req[3]));
-      return D.encode(D.MODEL_WRITE, Array.from(req.slice(3, 14)));
-    }
-    if (req[2] === D.NICK_WRITE) {          // plain, not encrypted
-      const part = req[3] >> 5, len = req[3] & 31;
-      const chars = this.nick.padEnd(len, " ").slice(0, len).split("");
-      for (let i = 0; i < 10 && part * 10 + i < len; i++) chars[part * 10 + i] = String.fromCharCode(req[4 + i]);
-      this.nick = chars.join("");
-      return D.encode(D.NICK_WRITE, Array.from(req.slice(3, 14)));
-    }
-    const r = D.decode(req);
-    if (r.cmd === 253 || r.cmd === 134) return D.encode(r.cmd, []);
-    const wg = { 129: "system", 130: "user", 138: "user2", 131: "light" }[r.cmd];
-    if (wg) {
-      const p = r.p.slice();
-      if (wg === "user") return D.encode(r.cmd, this.mergeUser(r.p));
-      this[wg] = p;
-      return D.encode(r.cmd, p);
-    }
-    if (r.p.some(b => b !== 0)) console.warn("demo: request payload did not decrypt to zeros", r);
-    const rg = { 1: "system", 2: "user", 10: "user2", 3: "light" }[r.cmd];
-    if (rg) return D.encode(r.cmd, this[rg]);
-    if (r.cmd === D.NICK_READ)
-      return D.encode(D.NICK_READ, [this.nick.length, ...Array.from(this.nick.slice(0, 10), c => c.charCodeAt(0))]);
-    let p = new Array(11).fill(0);
-    if (r.cmd === D.CMD.INFO) {
-      const target = this.brake ? 0 : this.gas ? 45 : 0;
-      const prev = this.speed;
-      this.speed += (target - this.speed) * (this.brake ? 0.35 : 0.12) + (target ? (Math.random() - 0.5) : 0);
-      this.speed = Math.max(0, this.speed);
-      this.trip += this.speed / 3600;
-      const cur = this.brake || !this.gas ? 0 : Math.round(4 + Math.max(0, this.speed - prev) * 8 + Math.random() * 2);
-      const trip10 = Math.round(this.trip * 10), odo = 1234 + Math.floor(this.trip);
-      p = [(this.brake << 7) | (this.err << 6), 78, trip10 & 255, ((trip10 >> 8) & 15) | (2 << 4) | ((odo >> 16) << 7),
-           (odo >> 8) & 255, odo & 255, Math.round(this.speed), Math.min(100, cur * 3), cur, 70 - Math.round(cur / 8), 52];
-    } else if (r.cmd === D.CMD.DEVICE2) {
-      this.temp += this.gas ? 0.4 : -0.1; this.temp = Math.max(30, this.temp);
-      p = [Math.round(this.temp), 12, 0, 61, 0, 0, 55, 48, 3, 2, 0];
-    } else if (r.cmd === D.CMD.TEMP) {
-      p = [0, 0, 0, 0, 0, 0, 0, 0, 0x40, Math.round(this.temp + 6), 0];
-    }
-    return D.encode(r.cmd, p);
-  },
-};
-$("dGas").onclick = () => { demo.gas = !demo.gas; setPressed($("dGas"), demo.gas); };
-$("dBrake").onclick = () => { demo.brake = !demo.brake; setPressed($("dBrake"), demo.brake); };
-$("dErr").onclick = () => { demo.err = !demo.err; setPressed($("dErr"), demo.err); };
-
 /* ===== Tiles ===== */
 const ICON_OK = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--good)"/><path d="M6 10.5l2.6 2.6L14 7.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_BAD = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--critical)"/><path d="M10 5.5v5.5M10 14.2v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -1094,7 +1003,7 @@ class LineChart {
     host.addEventListener("pointermove", e => this.onMove(e));
     host.addEventListener("pointerleave", () => setHover(null));
   }
-  draw(points, tNow, win, demoMode) {
+  draw(points, tNow, win) {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     const g = { w, h, x0: this.pad.l, x1: w - this.pad.r, y0: h - this.pad.b, y1: this.pad.t };
     Object.assign(this, { g, points, tNow, win });
@@ -1133,9 +1042,8 @@ class LineChart {
       svgEl("path", { class: "line", d, stroke: this.color }, svg);
     } else {
       svgEl("text", { class: "empty", x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2, "text-anchor": "middle" }, svg).textContent =
-        state.mode ? "Cevap bekleniyor…" : "Veri yok. Bluetooth ile bağlanın veya demoyu başlatın.";
+        state.mode ? "Cevap bekleniyor…" : "Veri yok. Bluetooth ile bağlanın.";
     }
-    if (demoMode) svgEl("text", { class: "demo-tag", x: g.x1, y: g.y1 + 10, "text-anchor": "end" }, svg).textContent = "DEMO · SİMÜLE VERİ";
     const last = points[points.length - 1];
     this.nowEl.textContent = last ? `şimdi ${last[this.key]} ${this.unit}` : "";
     this.drawHover();
@@ -1195,7 +1103,7 @@ function scheduleDraw() {
     const win = parseInt($("selWindow").value, 10);
     const tNow = (performance.now() - state.t0) / 1000;
     const pts = state.data.filter(p => p.t >= tNow - win - 1);
-    for (const c of charts) c.draw(pts, tNow, win, state.mode === "demo");
+    for (const c of charts) c.draw(pts, tNow, win);
   });
 }
 $("selWindow").onchange = scheduleDraw;
@@ -1212,7 +1120,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { ma
 
 setStatus($("vBrake"), "", "–"); setStatus($("vErr"), "", "–");
 makeCharts(); scheduleDraw();
-window.dualtronBle = { D, FrameReader, state, demo };   // for console debugging and tests
+window.dualtronBle = { D, FrameReader, state };   // for console debugging and tests
 </script>
 </body>
 </html>
