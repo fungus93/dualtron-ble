@@ -219,11 +219,6 @@ table.set .wbtn { padding: 2px 10px; }
       <h2>Cihaz</h2>
       <dl class="kv">
         <dt>Bluetooth adı</dt><dd id="dName">–</dd>
-        <dt>Model (üretici bilgisi)</dt><dd id="dModel">–</dd>
-        <dt>Yazılım sürümü</dt><dd id="dFw">–</dd>
-        <dt>Donanım sürümü</dt><dd id="dHw">–</dd>
-        <dt>Kontrolcü tipi</dt><dd id="dCtrl">–</dd>
-        <dt>Ekran sürümü</dt><dd id="dDisp">–</dd>
         <dt>En yüksek hız</dt><dd id="dMaxSpeed">–</dd>
         <dt>Yolculuk süresi</dt><dd id="dTripMin">–</dd>
         <dt>Şifre / kilit</dt><dd id="dLock">–</dd>
@@ -499,7 +494,6 @@ $("btnConnect").onclick = async () => {
       if (state.mode === "ble") { stop(); showBanner("Bluetooth bağlantısı koptu."); }
     });
     $("dName").textContent = device.name || "(adsız)";
-    readDeviceInfo(gatt);
     start("ble");
   } catch (e) {
     setConn("bad", "Bağlanamadı");
@@ -509,18 +503,6 @@ $("btnConnect").onclick = async () => {
     try { device.gatt.disconnect(); } catch (_) {}
   }
 };
-
-async function readDeviceInfo(gatt) {
-  try {
-    const svc = await gatt.getPrimaryService(D.DEVINFO);
-    for (const [uuid, id] of [[D.MANUFACTURER, "dModel"], [D.SOFTWARE, "dFw"], [D.HARDWARE, "dHw"]]) {
-      try {
-        const v = await (await svc.getCharacteristic(uuid)).readValue();
-        $(id).textContent = new TextDecoder().decode(v).replace(/\0+$/, "").trim() || "–";
-      } catch (_) {}
-    }
-  } catch (_) { /* no Device Information service: fine */ }
-}
 
 $("btnStop").onclick = () => stop();
 
@@ -693,8 +675,6 @@ function onDevice2(d) {
   d.tempValid = d.temp < 200 && (state.lastTemp === null || Math.abs(d.temp - state.lastTemp) < 30);
   state.lastTemp = d.temp;
   state.dev2 = d;
-  $("dCtrl").textContent = D.CONTROLLERS[d.controller] || `bilinmiyor (${d.controller})`;
-  $("dDisp").textContent = d.displayVersion;
   showTemps(); showSettings();
 }
 
