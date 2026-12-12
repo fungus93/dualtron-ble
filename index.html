@@ -229,6 +229,7 @@ table.set .wbtn { padding: 2px 10px; }
         <dt>En yüksek hız</dt><dd id="dMaxSpeed">–</dd>
         <dt>Yolculuk süresi</dt><dd id="dTripMin">–</dd>
         <dt>Şifre / kilit</dt><dd id="dLock">–</dd>
+        <dt>Kayıtlı şifre</dt><dd id="dPassword">–</dd>
       </dl>
     </section>
 
@@ -426,7 +427,7 @@ const D = {
       torque: p[3] & 7, brakeLevel: Math.min(5, (p[3] & 0x70) >> 4),
       softStart: Math.min(5, p[4] & 7), abs: p[4] >> 3 & 1, screenLight: (p[4] & 0xE0) >> 5,
       autoOff: p[5] & 31, eco: p[5] >> 5 & 1, cruise: p[5] >> 6 & 1, showVoltage: p[5] >> 7,
-      locked: !(p[7] >> 7), safeMode: p[8] & 31, assist: p[8] >> 7, preBmsCut: p[8] >> 6 & 1,
+      locked: !(p[7] >> 7), userPassword: p[6] + (p[7] & 63) * 256, safeMode: p[8] & 31, assist: p[8] >> 7, preBmsCut: p[8] >> 6 & 1,
     };
   },
   user2(p) {
@@ -706,7 +707,10 @@ function showTemps() {
 function showSettings() {
   const d = state.dev2, u = state.user;
   if (d) { $("dMaxSpeed").textContent = `${d.maxSpeed} km/h`; $("dTripMin").textContent = `${d.tripMinutes} dk`; }
-  if (u) $("dLock").textContent = `şifre ${u.password ? "açık" : "kapalı"} · ${u.locked ? "kilitli" : "kilit açık"}`;
+  if (u) {
+    $("dLock").textContent = `şifre ${u.password ? "açık" : "kapalı"} · ${u.locked ? "kilitli" : "kilit açık"}`;
+    $("dPassword").textContent = u.password ? String(u.userPassword).padStart(4, "0") : "yok (şifre kapalı)";
+  }
 }
 
 function updateStats() {

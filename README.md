@@ -32,6 +32,14 @@ yazılım güncelleme bilerek eklenmedi.
 Repo public yapılıp Settings → Pages → Branch: `main`, klasör `/ (root)` seçilirse panel şu
 adresten çalışır: `https://fungus93.github.io/dualtron-ble/`
 
+## Şifre ve kilit
+
+Ekranın kilit şifresini **ekran değil, telefon uygulaması** kontrol ediyor: uygulama şifreyi
+ekrandan okuyup girilen 4 haneyle kendi içinde karşılaştırıyor. Yani kilit, gerçek bir güvenlik
+değil. Şifreli bir cihaza da normal bağlanılır, bütün veri ve ayarlar okunur; kayıtlı 4 haneli
+şifre bile kullanıcı ayarlarında (komut 2) düz olarak gelir. Panel bunu Cihaz kartında "Kayıtlı
+şifre" olarak gösterir. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.
+
 ## Protokol
 
 Kaynak: resmi Dualtron Android uygulamasının (3.1.0) incelenmesi. Uygulamanın kendisi bu repoda
@@ -52,7 +60,7 @@ ekran ile kontrolcü arasındaki kablolu hat farklı olabilir.
 |---|---|
 | 0 canlı | p0 bit7 fren, bit6 hall, bit5 gaz, bit4 kontrolcü, bit3 motor hatası · p1 bit7 güvenli mod, alt 7 bit batarya % · yolculuk = (p2 + (p3 & 15)·256)/10 km · vites = (p3 >> 4) & 7 · toplam km = (p3 >> 7)·65536 + p4·256 + p5 · p6 hız km/h · p7 güç (ham) · p8 akım A · p9 voltaj V · p10 menzil km |
 | 1 sistem | p0 & 63 motor kutup sayısı, & 192 sistem hız limiti · p1 & 0x7F batarya voltajı V, bit7 jantın üst biti · jant = ((p1 >> 7)·256 + p2)/10 inç · p4 bit6 CCS, bit7 PAS · p5 bit4 menzil göstergesi, (p5 & 224) >> 5 vites sayısı · p6 batarya kapasitesi Ah · p7–p9 menzil parametreleri · p10 motor koruma sıcaklığı |
-| 2 kullanıcı | p2 hız limiti (& 0x7F), bit7 sıfırdan kalkış · p3 bit7 şifre, bit3 mil, (p3 & 0x70) >> 4 fren seviyesi, & 7 tork · p4 & 7 yumuşak kalkış, bit3 ABS, >> 5 ekran parlaklığı · p5 & 31 otomatik kapanma, bit5 eco, bit6 cruise, bit7 voltaj göster · p7 bit7 kilit açık · p8 & 31 güvenli mod |
+| 2 kullanıcı | p2 hız limiti (& 0x7F), bit7 sıfırdan kalkış · p3 bit7 şifre, bit3 mil, (p3 & 0x70) >> 4 fren seviyesi, & 7 tork · p4 & 7 yumuşak kalkış, bit3 ABS, >> 5 ekran parlaklığı · p5 & 31 otomatik kapanma, bit5 eco, bit6 cruise, bit7 voltaj göster · p7 bit7 kilit açık · p8 & 31 güvenli mod · p6 + (p7 & 63)·256 kayıtlı şifre (p3 bit7 açıkken) |
 | 10 kullanıcı2 | p2 & 15 vites kolu, bit4 TCS, bit5 AVAS, bit6 otomatik kilit açma, bit7 şarj ışığı · p4 bit0 far, >> 1 far seviyesi · p5 bit0 BT kumanda, bit1 = 0 turbo yasal hız |
 | 5 cihaz2 | p0 kontrolcü sıcaklığı · süre = p2·256 + p1 dk · p3 en yüksek hız · p6 en yüksek motor, p7 en yüksek kontrolcü sıcaklığı · p8 kontrolcü tipi (0 Ruisa kare, 1 Zhaoyi FOC, 2 Linou kare, 3 Haibo FOC, 4 Haibo FOC 2) · p9 ekran sürümü · p10 EY4 tipi |
 | 7 sıcaklık | p9 motor sıcaklığı · p8 bit6 sensör var, bit4 eksi |
