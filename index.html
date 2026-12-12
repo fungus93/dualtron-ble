@@ -242,18 +242,9 @@ table.set .wbtn { padding: 2px 10px; }
     </section>
 
     <section class="card">
-      <h2>Ekran / model adı</h2>
-      <div class="row"><label for="selNameCmd">Komut</label><select id="selNameCmd">
-        <option value="132">Model adı (132)</option>
-        <option value="141">Takma ad (141)</option>
-      </select></div>
-      <div class="row"><label for="inNick">Yeni ad</label><input id="inNick" maxlength="31" style="width:150px" placeholder="harf, rakam, boşluk"></div>
-      <div class="toggles" style="grid-template-columns: 1fr 1fr">
-        <button id="btnNickRead" disabled>Oku</button>
-        <button id="btnNickWrite" disabled>Ekrana yaz</button>
-      </div>
-      <p class="hint" id="nickInfo">En fazla 31 karakter: harf, rakam, boşluk. 10 karakterden uzun ad 10'arlık paketlerle gider.</p>
-      <p class="hint"><b>Model adı (132):</b> uygulama fabrika eşleştirmesinde scooter modelinin kısa adını (en fazla 10 karakter) bununla yazıyor. Bluetooth adı bu adla başlıyor, sonuna MAC adresinin son 6 hanesi ekleniyor. <b>Takma ad (141):</b> kullanıcının verdiği ad. İkisi de şifresiz gider, uygulama da öyle gönderiyor. Ekranda görünen ad model adı (New EY3'te denendi, değişti).</p>
+      <h2>Cihaz tanımını kaldır</h2>
+      <button id="btnWipeName" disabled style="width:100%">Cihaz tanımını kaldır</button>
+      <p class="hint" id="nickInfo">Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını "DUALTRON" yapar (komut 132). Ekranda görünen ad budur.</p>
     </section>
 
   </aside>
@@ -375,7 +366,7 @@ const D = {
     const p = Array.from({ length: 11 }, (_, i) => (f[3 + i] - k) & 0xFF);
     return { seed: f[1], cmd: f[2], p, sumOk: f[14] === D.sum(f) };
   },
-  NICK_WRITE: 141, NICK_READ: 13, MODEL_WRITE: 132,
+  MODEL_WRITE: 132,
   /* Model short name (cmd 132, the app's factory bind): seed 0, NOT encrypted,
      byte3 = length, bytes 4..13 = up to 10 ASCII chars. */
   modelValid(name) { return /^[A-Za-z0-9 _-]{1,10}$/.test(name); },
@@ -385,22 +376,6 @@ const D = {
     for (let i = 0; i < name.length; i++) f[4 + i] = name.charCodeAt(i);
     f[14] = D.sum(f); f[15] = 0xEE;
     return [f];
-  },
-  /* Meter nickname (cmd 141): sent like the app does, seed 0 and NOT encrypted.
-     byte3 = (part << 5) | total length, bytes 4..13 = up to 10 ASCII chars of this part. */
-  nickValid(name) { return /^[A-Za-z0-9 ]{1,31}$/.test(name); },
-  encodeNick(name) {
-    const frames = [];
-    for (let part = 0; part * 10 < name.length; part++) {
-      const f = new Uint8Array(16);
-      f[0] = 0xAA; f[1] = 0; f[2] = D.NICK_WRITE;
-      f[3] = ((part & 7) << 5) | (name.length & 31);
-      const chunk = name.slice(part * 10, part * 10 + 10);
-      for (let i = 0; i < chunk.length; i++) f[4 + i] = chunk.charCodeAt(i);
-      f[14] = D.sum(f); f[15] = 0xEE;
-      frames.push(f);
-    }
-    return frames;
   },
   ascii(a) { return Array.from(a, b => b >= 32 && b < 127 ? String.fromCharCode(b) : "·").join(""); },
   info(p) {
@@ -535,7 +510,7 @@ function start(mode) {
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
   $("btnConnect").disabled = true; $("btnStop").disabled = false;
-  $("btnReadSettings").disabled = false; $("btnNickRead").disabled = false; nickCheck();
+  $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false;
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
   state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
   for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
@@ -555,7 +530,7 @@ function stop(keepBanner) {
   state.device = state.writeCh = state.notifyCh = null;
   if (dev) try { dev.gatt.disconnect(); } catch (_) {}
   $("btnConnect").disabled = !("bluetooth" in navigator); $("btnStop").disabled = true;
-  $("btnReadSettings").disabled = true; $("btnNickRead").disabled = true; $("btnNickWrite").disabled = true;
+  $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
   enableWrites();
   setConn("", "Bağlı değil");
@@ -586,43 +561,17 @@ function sendFrame(f, label, alwaysLog) {
   return p;
 }
 
-/* ===== Meter nickname ===== */
-const nameModel = () => $("selNameCmd").value === "132";
-function nickCheck() {
-  const name = $("inNick").value.trim();
-  const model = nameModel();
-  $("inNick").maxLength = model ? 10 : 31;
-  const ok = model ? D.modelValid(name) : D.nickValid(name);
-  $("btnNickWrite").disabled = !state.mode || !ok;
-  $("inNick").setAttribute("aria-invalid", name && !ok ? "true" : "false");
-  if (name && !ok) $("nickInfo").textContent = model
-    ? "Model adı: en fazla 10 karakter; harf (Türkçe karakter yok), rakam, boşluk, - ve _."
-    : "Takma ad: en fazla 31 karakter; harf (Türkçe karakter yok), rakam ve boşluk.";
-  else if (name) $("nickInfo").textContent = `${name.length} karakter, ${model ? 1 : Math.ceil(name.length / 10)} paket gidecek.`;
-  else $("nickInfo").textContent = model ? "Model adı: en fazla 10 karakter, tek paket."
-    : "Takma ad: en fazla 31 karakter. 10 karakterden uzun ad 10'arlık paketlerle gider.";
-}
-$("inNick").addEventListener("input", nickCheck);
-$("selNameCmd").addEventListener("change", nickCheck);
-$("btnNickRead").onclick = () => send(D.NICK_READ);
-$("btnNickWrite").onclick = async () => {
-  const name = $("inNick").value.trim();
-  const model = nameModel();
-  if (!state.mode || !(model ? D.modelValid(name) : D.nickValid(name))) return;
-  const frames = model ? D.encodeModel(name) : D.encodeNick(name);
-  const what = model ? "model adı" : "takma adı";
-  if (!confirm(`Ekranın ${what} "${name}" olarak değiştirilsin mi?\n\n${frames.length} paket gönderilecek (komut ${model ? 132 : 141}).`)) return;
-  $("btnNickWrite").disabled = true;
+/* ===== Remove device identity (set model name to DUALTRON) ===== */
+$("btnWipeName").onclick = async () => {
+  if (!state.mode) return;
+  if (!confirm('Cihazın adı "DUALTRON" olarak değiştirilsin mi?\n\nÖnceki scooterdan kalan tanım silinir (komut 132).')) return;
+  $("btnWipeName").disabled = true;
   try {
-    for (let i = 0; i < frames.length; i++) {
-      if (i) await new Promise(r => setTimeout(r, 300));   // the app sends parts back to back; a short gap is safer
-      await sendFrame(frames[i], `${what} yaz, parça ${i + 1}/${frames.length}`, true);
-    }
-    $("nickInfo").textContent = `"${name}" gönderildi. Ekranı kapatıp açarak kontrol edin.`;
-    if (!model) setTimeout(() => send(D.NICK_READ), 800);
+    await sendFrame(D.encodeModel("DUALTRON")[0], "cihaz adı DUALTRON yaz", true);
+    $("nickInfo").textContent = '"DUALTRON" gönderildi. Ekranı kapatıp açarak kontrol edin.';
   } catch (e) {
     $("nickInfo").textContent = "Gönderilemedi: " + e.message;
-  } finally { nickCheck(); }
+  } finally { $("btnWipeName").disabled = !state.mode; }
 };
 
 /* ===== Receive ===== */
@@ -642,9 +591,8 @@ function onBytes(bytes) {
     }
     else if (d.cmd === D.CMD.DEVICE2) onDevice2(D.device2(d.p));
     else if (d.cmd === D.CMD.TEMP) { state.temp = D.temp(d.p); showTemps(); }
-    else if (d.cmd === D.NICK_READ || d.cmd === D.NICK_WRITE || d.cmd === D.MODEL_WRITE)
-      // reply layout unknown (the app ignores it): show decrypted and raw payload, as text and hex
-      $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}) çözülmüş: ${D.hex(d.p)} "${D.ascii(d.p)}" · ham: ${D.hex(f.slice(3, 14))} "${D.ascii(f.slice(3, 14))}"`;
+    else if (d.cmd === D.MODEL_WRITE)
+      $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}): ${D.ascii(f.slice(3, 14))}`;
     setConn("ok", "Cihaz cevap veriyor");
     if (state.noReplyBanner) { showBanner(""); state.noReplyBanner = false; }
   }

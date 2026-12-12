@@ -7,7 +7,7 @@ tek dosyalık bir tarayıcı paneli (`index.html`). ESC tamir ve test tezgâhı 
   Hız ve akım grafiği, ham paket kaydı, CSV indirme.
 - Ayarlar: uygulamada bulunan bütün ayarlar (sistem, kullanıcı, kullanıcı 2, RGB ışık) okunur ve
   tek tek yazılabilir. Saat ayarı, yeniden başlatma.
-- Ekranın model adı (ekranda ve Bluetooth listesinde görünen ad) değiştirilebilir.
+- **Cihaz tanımını kaldır:** önceki scooterdan kalan model adını siler, ekranın ve Bluetooth adını "DUALTRON" yapar.
 
 > **Durum:** Gerçek bir New EY3'te bağlantı, model adı ve batarya voltajı yazma çalıştı. Diğer
 > ayar yazmaları ve canlı veri alanlarının ölçeği gerçek cihazda henüz karşılaştırılmadı.
@@ -80,15 +80,11 @@ yalnızca o alanı değiştirerek şifreli şekilde geri gönderir. Ekran cevap 
 Sayfaya bilerek eklenmeyenler: şifre ve kilit, sistem şifresi, fabrika sıfırlama, NFC sıfırlama,
 BMS komutları, yazılım güncelleme. Gerçek New EY3'te model adı ve batarya voltajı yazma çalıştı; diğer yazmalar henüz denenmedi.
 
-**Ekran takma adı (komut 141, sayfada var):** Uygulama bu komutu şifresiz gönderir: tohum 0,
-veri düz ASCII. `AA 00 8D <(parça << 5) | toplam uzunluk> <10 karakter> <toplam> EE`. Ad en fazla 31
-karakter (harf, rakam, boşluk), 10'arlık parçalara bölünür. Örnek "DUALTRON":
-`AA 00 8D 08 44 55 41 4C 54 52 4F 4E 00 00 FE EE`. Komut 13 adı okur, ama cevabın düzeni bilinmiyor
-(uygulama cevabı kullanmıyor). New EY3'te ekranda görünen ad bu değil (o, model adı); okuma cevabı boş geldi.
-
-**Model adı (komut 132, sayfada var):** Uygulama fabrika eşleştirmesinde scooter modelinin kısa
-adını bununla yazar, yine şifresiz: `AA 00 84 <uzunluk> <en fazla 10 karakter> <toplam> EE`. Cihazın
-Bluetooth adı bu adla başlar, uygulama sonuna MAC adresinin son 6 hanesini ekleyerek kaydeder.
-**Gerçek New EY3'te doğrulandı:** ekranda görünen önceki scooter adı bu komutla değişti.
+**Cihaz tanımını kaldır / model adı (komut 132, sayfada var):** Ekranda ve Bluetooth listesinde
+görünen ad, uygulamanın fabrika eşleştirmesinde yazdığı model adıdır. Şifresiz gönderilir:
+`AA 00 84 <uzunluk> <en fazla 10 karakter> <toplam> EE`. Sayfadaki "Cihaz tanımını kaldır" butonu
+bu adı "DUALTRON" yapar: `AA 00 84 08 44 55 41 4C 54 52 4F 4E 00 00 F5 EE`. Böylece önceki scooterdan
+kalan tanım silinir. **Gerçek New EY3'te doğrulandı:** ekrandaki ad bu komutla değişti.
+(Uygulamada ayrıca komut 141 "takma ad" var ama New EY3'te ekranda görünen ad bu değil; sayfaya konmadı.)
 
 Sayfada kullanılmayan diğer yazma komutu: 137 sistem3 (voltaj adaptörü, NFC sıfırlama).
