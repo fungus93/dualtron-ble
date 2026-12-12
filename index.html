@@ -224,7 +224,6 @@ table.set .wbtn { padding: 2px 10px; }
         <dt>Donanım sürümü</dt><dd id="dHw">–</dd>
         <dt>Kontrolcü tipi</dt><dd id="dCtrl">–</dd>
         <dt>Ekran sürümü</dt><dd id="dDisp">–</dd>
-        <dt>EY4 tipi</dt><dd id="dType">–</dd>
         <dt>En yüksek hız</dt><dd id="dMaxSpeed">–</dd>
         <dt>Yolculuk süresi</dt><dd id="dTripMin">–</dd>
         <dt>Şifre / kilit</dt><dd id="dLock">–</dd>
@@ -696,7 +695,6 @@ function onDevice2(d) {
   state.dev2 = d;
   $("dCtrl").textContent = D.CONTROLLERS[d.controller] || `bilinmiyor (${d.controller})`;
   $("dDisp").textContent = d.displayVersion;
-  $("dType").textContent = d.ey4Type;
   showTemps(); showSettings();
 }
 
