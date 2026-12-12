@@ -167,7 +167,7 @@ table.set .wbtn { padding: 2px 10px; }
 @media (max-width: 640px) {
   header { padding: 10px 12px; gap: 8px; }
   header h1 { font-size: 15px; flex: 1 0 100%; margin: 0; }
-  header .model-pill, header .spacer { display: none; }
+  header .spacer { display: none; }
   header button { padding: 8px 10px; }
   #btnConnect { flex: 1 1 auto; }
   header .pill { font-size: 12px; }
@@ -203,7 +203,6 @@ table.set .wbtn { padding: 2px 10px; }
 
 <header>
   <h1>Dualtron BLE Paneli</h1>
-  <span class="pill model-pill" title="Uygulamada aynı protokolü kullanan ekranlar">EY4 · New EY3</span>
   <button id="btnConnect" class="primary">Bluetooth ile bağlan</button>
   <button id="btnStop" disabled>Durdur</button>
   <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
