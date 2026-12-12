@@ -153,7 +153,7 @@ table.data th { color: var(--text-secondary); font-weight: 600; position: sticky
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; margin: 0; }
 .kv dt { color: var(--text-secondary); }
 .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.set-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px 22px; }
+.set-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px 22px; }
 .set-group h3 { font-size: 13px; font-weight: 600; margin: 4px 0 6px; display: flex; justify-content: space-between; gap: 8px; }
 .set-state { font-weight: 400; color: var(--text-secondary); font-size: 12px; }
 table.set { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -164,6 +164,36 @@ table.set td:last-child { text-align: right; width: 1%; }
 table.set select, table.set input { padding: 2px 6px; max-width: 150px; }
 table.set input[type=color] { padding: 0 2px; width: 60px; height: 26px; }
 table.set .wbtn { padding: 2px 10px; }
+/* ===== Phone layout ===== */
+@media (max-width: 640px) {
+  header { padding: 10px 12px; gap: 8px; }
+  header h1 { font-size: 15px; flex: 1 0 100%; margin: 0; }
+  header .model-pill, header .spacer { display: none; }
+  header button { padding: 8px 10px; }
+  #btnConnect { flex: 1 1 auto; }
+  header .pill { font-size: 12px; }
+  .banner { margin: 10px 12px 0; }
+  main { padding: 10px 12px; gap: 12px; }
+  main > aside { order: 2; }
+  .content { gap: 12px; }
+  .card { padding: 12px; }
+  .tiles { gap: 8px; }
+  .tile .value { font-size: 28px; }
+  .tile .value.sm { font-size: 22px; }
+  .status { font-size: 18px; }
+  .chart { height: 170px; }
+  .toolbar { gap: 6px; }
+  #setCard .toolbar button { flex: 1 1 45%; }
+  #setCard .toolbar label { flex: 1 0 100%; }
+  table.set, table.set tbody { display: block; }
+  table.set tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+  table.set td { border: 0; padding: 0; }
+  table.set td:nth-child(3) select, table.set td:nth-child(3) input:not([type=color]) { width: 100%; max-width: none; padding: 6px 8px; }
+  table.set td:last-child { width: auto; }
+  table.set .wbtn { padding: 6px 16px; }
+  .log { white-space: pre-wrap; word-break: break-all; font-size: 11px; }
+  .kv { font-size: 13px; }
+}
 .flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .flag { padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); color: var(--text-secondary); }
 .flag.bad { border-color: var(--critical); color: var(--critical); font-weight: 600; }
@@ -174,7 +204,7 @@ table.set .wbtn { padding: 2px 10px; }
 
 <header>
   <h1>Dualtron BLE Paneli</h1>
-  <span class="pill" title="Uygulamada aynı protokolü kullanan ekranlar">EY4 · New EY3</span>
+  <span class="pill model-pill" title="Uygulamada aynı protokolü kullanan ekranlar">EY4 · New EY3</span>
   <button id="btnConnect" class="primary">Bluetooth ile bağlan</button>
   <button id="btnDemo">Demo (sahte ekran)</button>
   <button id="btnStop" disabled>Durdur</button>
@@ -634,6 +664,7 @@ function onBytes(bytes) {
       // reply layout unknown (the app ignores it): show decrypted and raw payload, as text and hex
       $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}) çözülmüş: ${D.hex(d.p)} "${D.ascii(d.p)}" · ham: ${D.hex(f.slice(3, 14))} "${D.ascii(f.slice(3, 14))}"`;
     setConn("ok", state.mode === "demo" ? "Demo çalışıyor" : "Cihaz cevap veriyor");
+    if (state.noReplyBanner) { showBanner(""); state.noReplyBanner = false; }
   }
   const notes = [];
   if (rx.dropped) notes.push(`Atılan bayt (AA…EE çerçevesi tutmadı): ${rx.dropped}`);
@@ -701,10 +732,10 @@ function updateStats() {
   $("stSent").textContent = state.sent;
   $("stRecv").textContent = state.recv;
   $("stRate").textContent = state.sent ? `%${Math.min(100, Math.round(100 * state.recv / state.sent))}` : "–";
-  if (state.mode && state.sent >= 5 && state.recv === 0) {
+  if (state.mode && state.recv === 0 && performance.now() - state.started > 4000) {
     setConn("bad", "Cevap yok");
     if (state.mode === "ble")
-      showBanner("Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).");
+      state.noReplyBanner = true, showBanner("Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).");
   }
 }
 
