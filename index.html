@@ -157,6 +157,15 @@ table.data th { color: var(--text-secondary); font-weight: 600; position: sticky
 .set-group > summary::-webkit-details-marker { display: none; }
 .set-group > summary > span:first-child::before { content: "▸ "; color: var(--text-secondary); }
 .set-group[open] > summary > span:first-child::before { content: "▾ "; }
+.fold > h2 { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.fold > h2::before { content: "▾"; font-size: 12px; width: 10px; }
+.fold.closed > h2::before { content: "▸"; }
+.fold > h2:hover { color: var(--text-primary); }
+.fold.closed > h2 { margin: 0; }
+.fold.closed > :not(h2) { display: none !important; }
+#liveCard { display: flex; flex-direction: column; gap: 12px; }
+#liveCard > h2 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+.fold-all { margin-left: auto; }
 details.note { margin-top: 10px; }
 details.note summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-secondary); list-style: none; }
 details.note summary::-webkit-details-marker { display: none; }
@@ -184,10 +193,11 @@ table.set .wbtn { padding: 2px 10px; }
   .banner { margin: 10px 12px 0; }
   main { display: flex; flex-direction: column; padding: 10px 12px; gap: 12px; }
   aside, .content { display: contents; }
-  .tiles { order: 1; } #chartCard { order: 2; } #setCard { order: 3; } #devCard { order: 4; }
+  #liveCard { order: 1; gap: 8px; } #chartCard { order: 2; } #setCard { order: 3; } #devCard { order: 4; }
   #pinCard { order: 5; } #readCard { order: 6; } #wipeCard { order: 7; } #pktCard { order: 8; }
   #chartCard label[for=selWindow] { display: none; }
   .tiles + .tiles { margin-top: 0; }
+  #btnFold { order: 8; }
   .card { padding: 12px; }
   .tiles { gap: 8px; }
   .tile .value { font-size: 28px; }
@@ -224,6 +234,7 @@ table.set .wbtn { padding: 2px 10px; }
   <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
   <span class="spacer"></span>
   <span class="pill" id="statPill" title="Gönderilen istek / gelen cevap">Giden <b id="stSent">0</b> · Gelen <b id="stRecv">0</b> · <b id="stRate">–</b></span>
+  <button id="btnFold" title="Tüm bölmeleri aç veya kapat">Tümünü kapat</button>
   <button id="btnLang" title="English">EN</button>
   <button id="btnTheme" title="Açık/koyu tema">Tema</button>
 </header>
@@ -232,7 +243,7 @@ table.set .wbtn { padding: 2px 10px; }
 
 <main>
   <aside>
-    <section class="card" id="devCard">
+    <section class="card fold" id="devCard">
       <h2>Cihaz</h2>
       <dl class="kv">
         <dt>Bluetooth adı</dt><dd id="dName">–</dd>
@@ -243,7 +254,7 @@ table.set .wbtn { padding: 2px 10px; }
       </dl>
     </section>
 
-    <section class="card" id="readCard">
+    <section class="card fold" id="readCard">
       <h2>Okuma</h2>
       <div class="row"><label for="inPeriod">Canlı veri aralığı (ms)</label><input id="inPeriod" type="number" min="200" max="10000" step="100" value="1000"></div>
       <div class="row"><label for="inSlow">Sıcaklık/ayar aralığı (s)</label><input id="inSlow" type="number" min="2" max="120" step="1" value="10"></div>
@@ -253,13 +264,13 @@ table.set .wbtn { padding: 2px 10px; }
       </details>
     </section>
 
-    <section class="card" id="wipeCard">
+    <section class="card fold" id="wipeCard">
       <h2>Cihaz tanımını kaldır</h2>
       <button id="btnWipeName" disabled style="width:100%">Cihaz tanımını kaldır</button>
       <p class="hint" id="nickInfo">Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını "DUALTRON" yapar (komut 132). Ekranda görünen ad budur. Yazınca cihaz kendini kapatır.</p>
     </section>
 
-    <section class="card" id="pinCard">
+    <section class="card fold" id="pinCard">
       <h2>Şifre (kilit)</h2>
       <div class="row"><label>Durum</label><b id="pwState">–</b></div>
       <div class="row"><label for="inPin">PIN (4 hane)</label><input id="inPin" inputmode="numeric" maxlength="4" style="width:90px" placeholder="0000"></div>
@@ -273,6 +284,8 @@ table.set .wbtn { padding: 2px 10px; }
   </aside>
 
   <div class="content">
+    <section class="fold" id="liveCard">
+    <h2>Canlı veriler</h2>
     <div class="tiles">
       <section class="card tile">
         <div class="label">Hız</div>
@@ -316,8 +329,10 @@ table.set .wbtn { padding: 2px 10px; }
         <div class="sub" id="vOdo">toplam –</div>
       </section>
     </div>
+    </section>
 
-    <section class="card" id="chartCard">
+    <section class="card fold" id="chartCard">
+      <h2>Grafikler</h2>
       <div class="toolbar" style="margin-bottom:10px">
         <label for="selWindow" style="color:var(--text-secondary)">Zaman aralığı</label>
         <select id="selWindow">
@@ -336,10 +351,9 @@ table.set .wbtn { padding: 2px 10px; }
       <p class="hint">Kırmızı bantlar: cihazın fren bildirdiği anlar.</p>
     </section>
 
-    <section class="card" id="setCard">
+    <section class="card fold" id="setCard">
+      <h2>Ayarlar</h2>
       <div class="toolbar" style="margin-bottom:8px">
-        <h2 style="margin:0">Ayarlar</h2>
-        <span class="spacer"></span>
         <label><input type="checkbox" id="cbConfirm" checked> Yazmadan önce sor</label>
         <button id="btnTime" disabled>Saati bilgisayardan ayarla</button>
         <button id="btnReboot" disabled>Ekranı yeniden başlat</button>
@@ -348,10 +362,9 @@ table.set .wbtn { padding: 2px 10px; }
       <div id="setGroups" class="set-groups"></div>
     </section>
 
-    <section class="card" id="pktCard">
+    <section class="card fold" id="pktCard">
+      <h2>Paketler</h2>
       <div class="toolbar" style="margin-bottom:8px">
-        <h2 style="margin:0">Paketler</h2>
-        <span class="spacer"></span>
         <label><input type="checkbox" id="cbTx"> TX göster</label>
         <label><input type="checkbox" id="cbPause"> Duraklat</label>
       </div>
@@ -406,6 +419,9 @@ const STATIC_EN = {
   "Hız (km/h)": "Speed (km/h)", "Akım (A)": "Current (A)",
   "Kırmızı bantlar: cihazın fren bildirdiği anlar.": "Red bands: moments when the device reported braking.",
   "Ayarlar": "Settings",
+  "Canlı veriler": "Live data",
+  "Grafikler": "Charts",
+  "Tüm bölmeleri aç veya kapat": "Open or close all sections",
   "Yazmadan önce sor": "Ask before writing",
   "Saati bilgisayardan ayarla": "Set the clock from this computer",
   "Ekranı yeniden başlat": "Restart the display",
@@ -432,6 +448,8 @@ const STR = {
   connFailMsg: [m => "Bağlanamadı: " + m, m => "Could not connect: " + m],
   connWait: ["Bağlandı: cevap bekleniyor", "Connected: waiting for a reply"],
   connNone: ["Bağlı değil", "Not connected"],
+  foldOpen: ["Tümünü aç", "Open all"],
+  foldClose: ["Tümünü kapat", "Close all"],
   connOk: ["Cihaz cevap veriyor", "Device is replying"],
   connNoReply: ["Cevap yok", "No reply"],
   noReply: ["Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).",
@@ -1301,6 +1319,36 @@ $("btnTheme").onclick = () => {
   makeCharts(); scheduleDraw();
 };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { makeCharts(); scheduleDraw(); });
+
+/* ===== Foldable sections =====
+   Click a section title to open or close it. The choice is kept in localStorage.
+   With nothing saved: all open on a wide screen; on a phone only live data, charts, settings and device. */
+const folds = [...document.querySelectorAll(".fold")];
+const PHONE_OPEN = ["liveCard", "chartCard", "setCard", "devCard"];
+let foldSaved = {};
+try { foldSaved = JSON.parse(localStorage.getItem("fold") || "{}"); } catch { }
+function setFold(sec, open, save = true) {
+  sec.classList.toggle("closed", !open);
+  sec.firstElementChild.setAttribute("aria-expanded", open);
+  if (save) { foldSaved[sec.id] = open; localStorage.setItem("fold", JSON.stringify(foldSaved)); }
+  if (open && sec.id === "chartCard") scheduleDraw();
+  showFoldBtn();
+}
+function showFoldBtn() {
+  setT($("btnFold"), folds.some(f => !f.classList.contains("closed")) ? "foldClose" : "foldOpen");
+}
+for (const sec of folds) {
+  const h = sec.firstElementChild;
+  h.setAttribute("role", "button"); h.tabIndex = 0;
+  h.onclick = () => setFold(sec, sec.classList.contains("closed"));
+  h.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); h.onclick(); } };
+  const phone = matchMedia("(max-width: 640px)").matches;
+  setFold(sec, foldSaved[sec.id] ?? (!phone || PHONE_OPEN.includes(sec.id)), false);
+}
+$("btnFold").onclick = () => {
+  const open = folds.every(f => f.classList.contains("closed"));
+  for (const f of folds) setFold(f, open);
+};
 
 /* ===== Language switch ===== */
 const staticText = [], staticTitles = [];
