@@ -28,11 +28,6 @@ Telefondaki Dualtron uygulaması bağlıyken ekran ikinci bağlantıyı kabul et
 Sayfa yalnızca "Yaz" butonlarıyla yazar. Şifre ve kilit, fabrika sıfırlama, BMS komutları ve
 yazılım güncelleme bilerek eklenmedi.
 
-### GitHub Pages
-
-Repo public yapılıp Settings → Pages → Branch: `main`, klasör `/ (root)` seçilirse panel şu
-adresten çalışır: `https://fungus93.github.io/dualtron-ble/`
-
 ## Şifre ve kilit
 
 Ekranın kilit şifresini **ekran değil, telefon uygulaması** kontrol ediyor: uygulama şifreyi
