@@ -208,6 +208,7 @@ table.set .wbtn { padding: 2px 10px; }
   <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
   <span class="spacer"></span>
   <span class="pill" title="Gönderilen istek / gelen cevap">Giden <b id="stSent">0</b> · Gelen <b id="stRecv">0</b> · <b id="stRate">–</b></span>
+  <button id="btnLang" title="English">EN</button>
   <button id="btnTheme" title="Açık/koyu tema">Tema</button>
 </header>
 
@@ -345,6 +346,164 @@ table.set .wbtn { padding: 2px 10px; }
 
 <script>
 "use strict";
+/* ===== Language (TR / EN) =====
+   Static page text: Turkish in the HTML, English in STATIC_EN (keyed by the Turkish text).
+   Text set from code: t(key) from STR; setT(el, key, ...) also remembers it for a language switch. */
+const STATIC_EN = {
+  "Dualtron BLE Paneli": "Dualtron BLE Panel",
+  "Bluetooth ile bağlan": "Connect via Bluetooth",
+  "Durdur": "Stop",
+  "Gönderilen istek / gelen cevap": "Requests sent / replies received",
+  "Giden": "Sent", "· Gelen": "· Received",
+  "Açık/koyu tema": "Light/dark theme", "Tema": "Theme",
+  "Cihaz": "Device",
+  "Bluetooth adı": "Bluetooth name",
+  "En yüksek hız": "Top speed",
+  "Yolculuk süresi": "Ride time",
+  "Şifre / kilit": "Password / lock",
+  "Kayıtlı şifre": "Stored password",
+  "Okuma": "Reading",
+  "Canlı veri aralığı (ms)": "Live data interval (ms)",
+  "Sıcaklık/ayar aralığı (s)": "Temperature/settings interval (s)",
+  "Ayarları şimdi oku": "Read settings now",
+  "Panel cihaza yalnızca \"Yaz\" butonlarına basınca yazar. Uygulama canlı veriyi saniyede bir ister.":
+    "The panel only writes to the device when you press a \"Write\" button. The app requests live data once a second.",
+  "Cihaz tanımını kaldır": "Remove device identity",
+  "Önceki scooterdan kalan model adını siler: ekranın ve Bluetooth adını \"DUALTRON\" yapar (komut 132). Ekranda görünen ad budur. Yazınca cihaz kendini kapatır.":
+    "Clears the model name left over from a previous scooter: sets the display and Bluetooth name to \"DUALTRON\" (command 132). This is the name shown on the display. The device switches itself off after the write.",
+  "Şifre (kilit)": "Password (lock)",
+  "Durum": "Status",
+  "PIN (4 hane)": "PIN (4 digits)",
+  "Şifre koy": "Set password",
+  "Kilidi kaldır": "Remove lock",
+  "4 haneli PIN girip \"Şifre koy\" deyince ekran kilitlenir ve açılırken bu PIN sorulur. PIN'i not et: kaybolursa açmak zorlaşır. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.":
+    "Enter a 4-digit PIN and press \"Set password\": the display locks and asks for this PIN when it starts. Write the PIN down: if it is lost, unlocking gets hard. Use this only on your own devices or with the owner's permission.",
+  "Hız": "Speed", "Akım": "Current", "Voltaj": "Voltage", "Batarya": "Battery",
+  "Fren": "Brake", "Hatalar": "Errors", "Sıcaklık": "Temperature", "Mesafe": "Distance",
+  "vites –": "gear –", "en yüksek –": "max –", "güç (ham) –": "power (raw) –", "menzil –": "range –",
+  "motor –": "motor –", "toplam –": "total –",
+  "Zaman aralığı": "Time window",
+  "Son 30 s": "Last 30 s", "Son 60 s": "Last 60 s", "Son 5 dk": "Last 5 min",
+  "CSV indir": "Download CSV", "Temizle": "Clear",
+  "Hız (km/h)": "Speed (km/h)", "Akım (A)": "Current (A)",
+  "Kırmızı bantlar: cihazın fren bildirdiği anlar.": "Red bands: moments when the device reported braking.",
+  "Ayarlar": "Settings",
+  "Yazmadan önce sor": "Ask before writing",
+  "Saati bilgisayardan ayarla": "Set the clock from this computer",
+  "Ekranı yeniden başlat": "Restart the display",
+  "Her satır tek bir ayardır. \"Yaz\" o grubu okunduğu gibi geri gönderir, yalnızca o alanı değiştirir (uygulama da böyle yapıyor), sonra grubu yeniden okur. Değerler ve bit yerleri Dualtron uygulamasından çıkarıldı. Gerçek New EY3'te model adı ve batarya voltajı denendi, çalıştı; diğerleri henüz denenmedi. Şifre, kilit, fabrika sıfırlama, BMS ve yazılım güncelleme bilerek eklenmedi.":
+    "Each row is one setting. \"Write\" sends the group back as it was read, changing only that field (the app does the same), then reads the group again. Values and bit positions were taken from the Dualtron app. The model name and battery voltage were tried on a real New EY3 and worked; the others have not been tried yet. Password, lock, factory reset, BMS and firmware update were left out on purpose.",
+  "Paketler": "Frames",
+  "TX göster": "Show TX", "Duraklat": "Pause",
+  "Her satır: kablodaki şifreli paket, ok işaretinden sonra komut ve çözülmüş 11 veri baytı.":
+    "Each line: the encrypted frame as sent over the air; after the arrow, the command and the 11 decoded data bytes.",
+};
+const STR = {
+  title: ["Dualtron BLE Paneli", "Dualtron BLE Panel"],
+  langBtn: ["EN", "TR"], langTitle: ["English", "Türkçe"],
+  noBle: ["Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz).",
+          "This browser does not support Web Bluetooth. Use Chrome or Edge on a desktop computer or Android (it does not work on iPhone)."],
+  pickFail: [m => "Cihaz seçilemedi: " + m, m => "Could not pick a device: " + m],
+  connecting: ["Bağlanıyor…", "Connecting…"],
+  lost: ["Bluetooth bağlantısı koptu.", "The Bluetooth connection was lost."],
+  noName: ["(adsız)", "(no name)"],
+  connFail: ["Bağlanamadı", "Could not connect"],
+  noService: ["Bu cihazda Dualtron servisi (FE60) yok. Doğru cihazı seçtiğinizden emin olun.",
+              "This device has no Dualtron service (FE60). Make sure you picked the right device."],
+  connFailMsg: [m => "Bağlanamadı: " + m, m => "Could not connect: " + m],
+  connWait: ["Bağlandı: cevap bekleniyor", "Connected: waiting for a reply"],
+  connNone: ["Bağlı değil", "Not connected"],
+  connOk: ["Cihaz cevap veriyor", "Device is replying"],
+  connNoReply: ["Cevap yok", "No reply"],
+  noReply: ["Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).",
+            "Connected, but the device does not reply. Make sure the scooter is on and the Dualtron app on your phone is not connected (the device accepts only one connection at a time)."],
+  writeErr: [m => "Yazma hatası: " + m, m => "Write error: " + m],
+  request: ["iste", "request"],
+  wipeConfirm: ['Cihazın adı "DUALTRON" olarak değiştirilsin mi?\n\nÖnceki scooterdan kalan tanım silinir (komut 132).',
+                'Change the device name to "DUALTRON"?\n\nThe identity left over from a previous scooter is cleared (command 132).'],
+  wipeLog: ["cihaz adı DUALTRON yaz", "write device name DUALTRON"],
+  wipeSent: ['"DUALTRON" gönderildi. Cihaz kendini kapatacak.', '"DUALTRON" was sent. The device will switch itself off.'],
+  sendFail: [m => "Gönderilemedi: " + m, m => "Could not send: " + m],
+  pinConfirm: [pin => `Ekrana "${pin}" şifresi konsun ve kilit açılsın mı?\n\nAçılışta bu PIN sorulacak. PIN'i not edin.`,
+               pin => `Set the password "${pin}" on the display and turn the lock on?\n\nThis PIN will be asked at start-up. Write it down.`],
+  pinLog: [pin => `şifre ${pin} yaz`, pin => `write password ${pin}`],
+  lockOnLog: ["kilit aç", "lock on"],
+  pinSent: [pin => `"${pin}" gönderildi ve kilit açıldı. PIN'i not edin.`, pin => `"${pin}" was sent and the lock is on. Write the PIN down.`],
+  lockOffConfirm: ["Kilit kaldırılsın mı? Ekran artık PIN sormaz.", "Remove the lock? The display will no longer ask for a PIN."],
+  lockOffLog: ["kilit kaldır", "lock off"],
+  lockOff: ["Kilit kaldırıldı.", "The lock was removed."],
+  sumBad: ["  (toplam tutmadı)", "  (checksum mismatch)"],
+  displayReply: [(c, a) => `Ekranın cevabı (cmd ${c}): ${a}`, (c, a) => `Display reply (cmd ${c}): ${a}`],
+  dropped: [n => `Atılan bayt (AA…EE çerçevesi tutmadı): ${n}`, n => `Dropped bytes (AA…EE frame did not match): ${n}`],
+  badSum: [n => `Toplamı tutmayan paket: ${n} (yine de çözüldü, uygulama da kontrol etmiyor)`,
+           n => `Frames with a bad checksum: ${n} (decoded anyway; the app does not check it either)`],
+  gear: [g => `vites ${g}`, g => `gear ${g}`],
+  maxA: [m => `en yüksek ${m} A`, m => `max ${m} A`],
+  powerRaw: [v => `güç (ham) ${v}`, v => `power (raw) ${v}`],
+  rangeKm: [v => `menzil ${v} km`, v => `range ${v} km`],
+  totalKm: [v => `toplam ${v} km`, v => `total ${v} km`],
+  brakeOn: ["Fren basılı", "Brake on"], brakeOff: ["Serbest", "Released"],
+  eHall: ["Hall", "Hall"], eThrottle: ["Gaz", "Throttle"], eCtrl: ["Kontrolcü", "Controller"], eMotor: ["Motor", "Motor"],
+  none: ["Yok", "None"], safeMode: ["Güvenli mod", "Safe mode"],
+  motorTemp: [v => `motor ${v} °C`, v => `motor ${v} °C`], noMotorSensor: ["motor sensörü yok", "no motor sensor"],
+  maxTemps: [(c, m) => `en yüksek kontrolcü ${c} · motor ${m}`, (c, m) => `max controller ${c} · motor ${m}`],
+  minutes: [m => `${m} dk`, m => `${m} min`],
+  lockState: [(pw, locked) => `şifre ${pw ? "açık" : "kapalı"} · ${locked ? "kilitli" : "kilit açık"}`,
+              (pw, locked) => `password ${pw ? "on" : "off"} · ${locked ? "locked" : "unlocked"}`],
+  noPassword: ["yok (şifre kapalı)", "none (password off)"],
+  pwSet: [pin => `şifreli (${pin})`, pin => `password set (${pin})`], pwNone: ["şifre yok", "no password"],
+  grpHead: [(n, r, w) => `${n} (oku ${r}, yaz ${w})`, (n, r, w) => `${n} (read ${r}, write ${w})`],
+  stUnread: ["okunmadı", "not read"], stRead: ["okundu", "read"], stConfirmed: ["ekran yazmayı onayladı", "display confirmed the write"],
+  stWritten: ["yazıldı, cevap bekleniyor…", "written, waiting for a reply…"],
+  write: ["Yaz", "Write"],
+  readVal: [v => `${v} (okunan)`, v => `${v} (read)`],
+  rangeAlert: [(l, a, b) => `${l}: ${a}–${b} arası tam sayı girin.`, (l, a, b) => `${l}: enter a whole number from ${a} to ${b}.`],
+  writeConfirm: [(l, a, b, c) => `${l}: ${a} → ${b}\n\nEkrana yazılsın mı? (komut ${c})`, (l, a, b, c) => `${l}: ${a} → ${b}\n\nWrite this to the display? (command ${c})`],
+  writeLog: [(l, v) => `${l} = ${v} yaz`, (l, v) => `write ${l} = ${v}`],
+  clockLog: [tm => `saat ${tm} yaz`, tm => `write clock ${tm}`],
+  rebootConfirm: ["Ekran yeniden başlatılsın mı? (komut 253)", "Restart the display? (command 253)"],
+  rebootLog: ["yeniden başlat", "restart"],
+  chartAria: [(n, w) => `${n} grafiği, son ${w} saniye`, (n, w) => `${n} chart, last ${w} seconds`],
+  now: ["şimdi", "now"], min: ["dk", "min"],
+  waiting: ["Cevap bekleniyor…", "Waiting for a reply…"], noData: ["Veri yok. Bluetooth ile bağlanın.", "No data. Connect via Bluetooth."],
+  ago: [s => `${s} s önce`, s => `${s} s ago`], brakeShort: ["fren", "brake"],
+  speed: ["Hız", "Speed"], current: ["Akım", "Current"],
+};
+/* Settings editor: English field labels (by field id), group names, option texts and units */
+const FIELD_EN = {
+  volt: "Battery voltage", cap: "Battery capacity", wheel: "Wheel size", poles: "Motor pole count",
+  sysSpeed: "System speed limit", maxGear: "Number of gears (max)", rangeShow: "Range display", ccs: "CCS", pas: "PAS",
+  protect: "Motor protection temperature", rp1: "Range parameter 1", rp2: "Range parameter 2", rp3: "Range parameter 3",
+  topSpeed: "Speed limit", zeroStart: "Zero start", torque: "Torque", km: "Units", brake: "Electronic brake (EBS)",
+  soft: "Soft start", abs: "ABS", backlight: "Screen brightness", autoOff: "Auto power-off", eco: "Eco", cruise: "Cruise",
+  showType: "Shown on the gauge", tron: "Drive mode (Tron)", safe: "Safe mode", dangerous: "\"Dangerous\" bit (meaning unknown)",
+  assist: "Assist mode", preBms: "Prevent BMS cut-off", weight: "Rider weight",
+  rear: "Rear motor / Tron effect", front: "Front motor / Tron effect", gearLever: "Gear (lever)", tcs: "TCS (traction control)",
+  avas: "AVAS (pedestrian warning sound)", autoUnlock: "Unlock on approach", chargeLight: "Charging light",
+  hxs: "Proximity distance", headlight: "Headlight", headLevel: "Headlight level", btRemote: "Bluetooth remote",
+  turboLegal: "Legal speed in turbo", autoReset: "Reset legal speed automatically", legal: "Legal speed",
+  lightOn: "Light", lightSingle: "Single colour", lightMode: "Light mode", lightSpeed: "Light speed",
+  color1: "Colour 1", color2: "Colour 2", color3: "Colour 3",
+};
+const GROUP_EN = { sys: "System", user: "User", user2: "User 2", light: "Light (RGB)" };
+const WORD_EN = {
+  "açık": "on", "kapalı": "off", "ayarsız": "not set", "1 (zayıf)": "1 (weak)", "5 (güçlü)": "5 (strong)",
+  "3 (tırmanma)": "3 (climbing)", "mil": "miles", "voltaj": "voltage", "batarya %": "battery %", "menzil": "range",
+  "toplam km": "total km", "yolculuk km": "trip km", "çift motor": "dual motor", "arka": "rear", "ön": "front",
+  "varsayılan": "default", "24 km/h (ekran sürümü ≥ 2)": "24 km/h (display version ≥ 2)",
+};
+const UNIT_EN = { "inç": "in", "dk": "min" };
+let lang = localStorage.getItem("lang") || ((navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en");
+function t(key, ...a) { const v = STR[key][lang === "en" ? 1 : 0]; return typeof v === "function" ? v(...a) : v; }
+const tText = new Map();   // element → [key, args], redrawn on a language switch
+function setT(el, key, ...a) { tText.set(el, [key, a]); el.textContent = t(key, ...a); }
+function fLabel(f) { return lang === "en" ? FIELD_EN[f.id] || f.label : f.label; }
+function fUnit(u) { return lang === "en" ? UNIT_EN[u] || u : u; }
+function optText(s) {
+  if (lang !== "en") return s;
+  if (WORD_EN[s]) return WORD_EN[s];
+  return s.replace(/ inç$/, " in");
+}
 /* ===== Dualtron BLE protocol (EY4 / New EY3), see README =====
    Service 0xFE60, write 0xFE61, notify 0xFE62. 16 byte frames:
    AA, seed, cmd, 11 payload bytes (each + secret(seed), mod 256), sum of bytes 1..13, EE. */
@@ -436,6 +595,11 @@ const D = {
   hex(a) { return Array.from(a, b => b.toString(16).toUpperCase().padStart(2, "0")).join(" "); },
 };
 
+const CMD_NAMES_EN = { 0: "live", 1: "system", 2: "user", 3: "light", 5: "device2", 7: "temperature", 8: "BMS",
+  10: "user2", 11: "BMS warning", 12: "BMS2", 13: "nickname", 129: "write system", 130: "write user", 131: "write light",
+  134: "write clock", 138: "write user2", 253: "restart", 132: "write model name", 141: "write nickname" };
+function cmdName(c) { return (lang === "en" ? CMD_NAMES_EN : D.CMD_NAMES)[c] || "cmd " + c; }
+
 /* Notifications can split or join frames: resync on AA ... EE */
 class FrameReader {
   constructor() { this.buf = []; this.dropped = 0; }
@@ -462,12 +626,15 @@ const state = {
 const rx = new FrameReader();
 const MAX_POINTS = 6000;
 
-function setConn(cls, text) { $("connPill").className = "pill " + cls; $("connText").textContent = text; }
-function showBanner(text) { $("banner").textContent = text; $("banner").style.display = text ? "block" : "none"; }
+function setConn(cls, key) { $("connPill").className = "pill " + cls; setT($("connText"), key); }
+function showBanner(key, arg) {
+  if (key) setT($("banner"), key, arg); else { tText.delete($("banner")); $("banner").textContent = ""; }
+  $("banner").style.display = key ? "block" : "none";
+}
 
 if (!("bluetooth" in navigator)) {
   $("btnConnect").disabled = true;
-  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz).");
+  showBanner("noBle");
 }
 
 /* ===== Connection ===== */
@@ -477,11 +644,11 @@ $("btnConnect").onclick = async () => {
     device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true, optionalServices: [D.SERVICE, D.DEVINFO] });
   } catch (e) {
-    if (e.name !== "NotFoundError") showBanner("Cihaz seçilemedi: " + e.message);
+    if (e.name !== "NotFoundError") showBanner("pickFail", e.message);
     return;
   }
   try {
-    setConn("warn", "Bağlanıyor…");
+    setConn("warn", "connecting");
     const gatt = await device.gatt.connect();
     const svc = await gatt.getPrimaryService(D.SERVICE);
     state.writeCh = await svc.getCharacteristic(D.WRITE);
@@ -491,15 +658,13 @@ $("btnConnect").onclick = async () => {
     await state.notifyCh.startNotifications();
     state.device = device;
     device.addEventListener("gattserverdisconnected", () => {
-      if (state.mode === "ble") { stop(); showBanner("Bluetooth bağlantısı koptu."); }
+      if (state.mode === "ble") { stop(); showBanner("lost"); }
     });
-    $("dName").textContent = device.name || "(adsız)";
+    if (device.name) { tText.delete($("dName")); $("dName").textContent = device.name; } else setT($("dName"), "noName");
     start("ble");
   } catch (e) {
-    setConn("bad", "Bağlanamadı");
-    showBanner(e.name === "NotFoundError"
-      ? "Bu cihazda Dualtron servisi (FE60) yok. Doğru cihazı seçtiğinizden emin olun."
-      : "Bağlanamadı: " + e.message);
+    setConn("bad", "connFail");
+    if (e.name === "NotFoundError") showBanner("noService"); else showBanner("connFailMsg", e.message);
     try { device.gatt.disconnect(); } catch (_) {}
   }
 };
@@ -508,7 +673,7 @@ $("btnStop").onclick = () => stop();
 
 function start(mode) {
   if (state.mode) stop(true);
-  showBanner("");
+  showBanner(null);
   state.mode = mode;
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
@@ -516,9 +681,9 @@ function start(mode) {
   $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
   state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
-  for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
+  for (const g in GROUPS) setT($("st_" + g), "stUnread");
   enableWrites();
-  setConn("warn", "Bağlandı: cevap bekleniyor");
+  setConn("warn", "connWait");
   readSettings();
   send(D.CMD.DEVICE2); send(D.CMD.TEMP);
   fastTick();
@@ -536,7 +701,7 @@ function stop(keepBanner) {
   $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true; $("btnPinSet").disabled = true; $("btnPinOff").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
   enableWrites();
-  setConn("", "Bağlı değil");
+  setConn("", "connNone");
 }
 
 function readSettings() { send(D.CMD.SYSTEM); send(D.CMD.USER); send(D.CMD.USER2); send(D.CMD.LIGHT); }
@@ -551,7 +716,7 @@ function fastTick() {
 /* Read request: the payload is all zero, so every payload byte on the wire is the secret. */
 function send(cmd) {
   if (!state.mode) return;
-  sendFrame(D.encode(cmd), (D.CMD_NAMES[cmd] || cmd) + " iste", false);
+  sendFrame(D.encode(cmd), cmdName(cmd) + " " + t("request"), false);
 }
 function sendFrame(f, label, alwaysLog) {
   if (!state.mode) return;
@@ -559,7 +724,7 @@ function sendFrame(f, label, alwaysLog) {
   if (alwaysLog || $("cbTx").checked) addLog("TX " + D.hex(f) + "  → " + label, true);
   const ch = state.writeCh;
   const p = state.chain.then(() => ch.properties.write ? ch.writeValueWithResponse(f) : ch.writeValueWithoutResponse(f));
-  state.chain = p.catch(e => { if (state.mode) showBanner("Yazma hatası: " + e.message); })
+  state.chain = p.catch(e => { if (state.mode) showBanner("writeErr", e.message); })
     .finally(() => { state.pending--; });
   return p;
 }
@@ -567,13 +732,13 @@ function sendFrame(f, label, alwaysLog) {
 /* ===== Remove device identity (set model name to DUALTRON) ===== */
 $("btnWipeName").onclick = async () => {
   if (!state.mode) return;
-  if (!confirm('Cihazın adı "DUALTRON" olarak değiştirilsin mi?\n\nÖnceki scooterdan kalan tanım silinir (komut 132).')) return;
+  if (!confirm(t("wipeConfirm"))) return;
   $("btnWipeName").disabled = true;
   try {
-    await sendFrame(D.encodeModel("DUALTRON")[0], "cihaz adı DUALTRON yaz", true);
-    $("nickInfo").textContent = '"DUALTRON" gönderildi. Cihaz kendini kapatacak.';
+    await sendFrame(D.encodeModel("DUALTRON")[0], t("wipeLog"), true);
+    setT($("nickInfo"), "wipeSent");
   } catch (e) {
-    $("nickInfo").textContent = "Gönderilemedi: " + e.message;
+    setT($("nickInfo"), "sendFail", e.message);
   } finally { $("btnWipeName").disabled = !state.mode; }
 };
 
@@ -587,28 +752,28 @@ $("inPin").addEventListener("input", () => { $("inPin").value = $("inPin").value
 $("btnPinSet").onclick = async () => {
   const pin = $("inPin").value;
   if (!state.mode || !state.pl.user || !/^\d{4}$/.test(pin)) return;
-  if (!confirm(`Ekrana "${pin}" şifresi konsun ve kilit açılsın mı?\n\nAçılışta bu PIN sorulacak. PIN'i not edin.`)) return;
+  if (!confirm(t("pinConfirm", pin))) return;
   $("btnPinSet").disabled = true;
   try {
-    await sendFrame(D.encodeUserPassword(+pin), `şifre ${pin} yaz`, true);
+    await sendFrame(D.encodeUserPassword(+pin), t("pinLog", pin), true);
     await new Promise(r => setTimeout(r, 300));
-    await sendFrame(D.encodeLock(state.pl.user, true), "kilit aç", true);
-    $("pinInfo").textContent = `"${pin}" gönderildi ve kilit açıldı. PIN'i not edin.`;
+    await sendFrame(D.encodeLock(state.pl.user, true), t("lockOnLog"), true);
+    setT($("pinInfo"), "pinSent", pin);
     setTimeout(() => send(2), 700);
   } catch (e) {
-    $("pinInfo").textContent = "Gönderilemedi: " + e.message;
+    setT($("pinInfo"), "sendFail", e.message);
   } finally { pinEnable(); }
 };
 $("btnPinOff").onclick = async () => {
   if (!state.mode || !state.pl.user) return;
-  if (!confirm("Kilit kaldırılsın mı? Ekran artık PIN sormaz.")) return;
+  if (!confirm(t("lockOffConfirm"))) return;
   $("btnPinOff").disabled = true;
   try {
-    await sendFrame(D.encodeLock(state.pl.user, false), "kilit kaldır", true);
-    $("pinInfo").textContent = "Kilit kaldırıldı.";
+    await sendFrame(D.encodeLock(state.pl.user, false), t("lockOffLog"), true);
+    setT($("pinInfo"), "lockOff");
     setTimeout(() => send(2), 700);
   } catch (e) {
-    $("pinInfo").textContent = "Gönderilemedi: " + e.message;
+    setT($("pinInfo"), "sendFail", e.message);
   } finally { pinEnable(); }
 };
 
@@ -618,7 +783,7 @@ function onBytes(bytes) {
     const d = D.decode(f);
     state.recv++;
     if (!d.sumOk) state.badSum++;
-    addLog(`RX ${D.hex(f)}  → ${D.CMD_NAMES[d.cmd] || "cmd " + d.cmd}: ${D.hex(d.p)}${d.sumOk ? "" : "  (toplam tutmadı)"}`);
+    addLog(`RX ${D.hex(f)}  → ${cmdName(d.cmd)}: ${D.hex(d.p)}${d.sumOk ? "" : t("sumBad")}`);
     if (d.cmd === D.CMD.INFO) onInfo(D.info(d.p), f);
     else if (GROUP_BY_CMD[d.cmd]) {
       const g = GROUP_BY_CMD[d.cmd];
@@ -630,15 +795,18 @@ function onBytes(bytes) {
     else if (d.cmd === D.CMD.DEVICE2) onDevice2(D.device2(d.p));
     else if (d.cmd === D.CMD.TEMP) { state.temp = D.temp(d.p); showTemps(); }
     else if (d.cmd === D.MODEL_WRITE)
-      $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}): ${D.ascii(f.slice(3, 14))}`;
-    setConn("ok", "Cihaz cevap veriyor");
-    if (state.noReplyBanner) { showBanner(""); state.noReplyBanner = false; }
+      setT($("nickInfo"), "displayReply", d.cmd, D.ascii(f.slice(3, 14)));
+    setConn("ok", "connOk");
+    if (state.noReplyBanner) { showBanner(null); state.noReplyBanner = false; }
   }
-  const notes = [];
-  if (rx.dropped) notes.push(`Atılan bayt (AA…EE çerçevesi tutmadı): ${rx.dropped}`);
-  if (state.badSum) notes.push(`Toplamı tutmayan paket: ${state.badSum} (yine de çözüldü, uygulama da kontrol etmiyor)`);
-  $("dropInfo").textContent = notes.join(" · ");
+  showDropInfo();
   updateStats();
+}
+function showDropInfo() {
+  const notes = [];
+  if (rx.dropped) notes.push(t("dropped", rx.dropped));
+  if (state.badSum) notes.push(t("badSum", state.badSum));
+  $("dropInfo").textContent = notes.join(" · ");
 }
 
 function onInfo(i, f) {
@@ -648,26 +816,29 @@ function onInfo(i, f) {
   state.data.push(pt);
   if (state.data.length > MAX_POINTS) state.data.splice(0, state.data.length - MAX_POINTS);
   state.curMax = Math.max(state.curMax, i.current);
+  showInfo(i);
+  scheduleDraw();
+}
+function showInfo(i) {
   $("vSpeed").textContent = i.speed;
-  $("vSpeedSub").textContent = `vites ${i.gear}`;
+  $("vSpeedSub").textContent = t("gear", i.gear);
   $("vCurrent").textContent = i.current;
-  $("vCurMax").textContent = `en yüksek ${state.curMax} A`;
+  $("vCurMax").textContent = t("maxA", state.curMax);
   $("vVolt").textContent = i.voltage;
-  $("vPower").textContent = `güç (ham) ${i.power}`;
+  $("vPower").textContent = t("powerRaw", i.power);
   $("vBatt").textContent = i.battery;
-  $("vRange").textContent = `menzil ${i.range} km`;
+  $("vRange").textContent = t("rangeKm", i.range);
   $("vTrip").textContent = i.trip.toFixed(1);
-  $("vOdo").textContent = `toplam ${i.odo} km`;
-  setStatus($("vBrake"), i.brake ? ICON_WARN : ICON_OK, i.brake ? "Fren basılı" : "Serbest");
-  const errs = [["hallErr", "Hall"], ["throttleErr", "Gaz"], ["controllerErr", "Kontrolcü"], ["motorErr", "Motor"]];
+  $("vOdo").textContent = t("totalKm", i.odo);
+  setStatus($("vBrake"), i.brake ? ICON_WARN : ICON_OK, t(i.brake ? "brakeOn" : "brakeOff"));
+  const errs = [["hallErr", t("eHall")], ["throttleErr", t("eThrottle")], ["controllerErr", t("eCtrl")], ["motorErr", t("eMotor")]];
   const active = errs.filter(([k]) => i[k]).map(([, n]) => n);
-  setStatus($("vErr"), active.length ? ICON_BAD : ICON_OK, active.length ? active.join(", ") : "Yok");
+  setStatus($("vErr"), active.length ? ICON_BAD : ICON_OK, active.length ? active.join(", ") : t("none"));
   const fl = $("vFlags"); fl.textContent = "";
   for (const [k, n] of errs) {
     const s = document.createElement("span"); s.className = "flag" + (i[k] ? " bad" : ""); s.textContent = n; fl.appendChild(s);
   }
-  const s = document.createElement("span"); s.className = "flag" + (i.safe ? " warn" : ""); s.textContent = "Güvenli mod"; fl.appendChild(s);
-  scheduleDraw();
+  const s = document.createElement("span"); s.className = "flag" + (i.safe ? " warn" : ""); s.textContent = t("safeMode"); fl.appendChild(s);
 }
 
 function onDevice2(d) {
@@ -682,18 +853,19 @@ function showTemps() {
   const d = state.dev2, m = state.temp;
   if (d) $("vTemp").textContent = d.tempValid && d.temp > 0 ? d.temp : "–";
   const parts = [];
-  if (m) parts.push(m.motorTempOn ? `motor ${m.motorTempNeg ? "-" : ""}${m.motorTemp} °C` : "motor sensörü yok");
-  if (d) parts.push(`en yüksek kontrolcü ${d.maxCtrlTemp} · motor ${d.maxMotorTemp}`);
+  if (m) parts.push(m.motorTempOn ? t("motorTemp", (m.motorTempNeg ? "-" : "") + m.motorTemp) : t("noMotorSensor"));
+  if (d) parts.push(t("maxTemps", d.maxCtrlTemp, d.maxMotorTemp));
   $("vTempSub").textContent = parts.join(" · ") || "motor –";
 }
 
 function showSettings() {
   const d = state.dev2, u = state.user;
-  if (d) { $("dMaxSpeed").textContent = `${d.maxSpeed} km/h`; $("dTripMin").textContent = `${d.tripMinutes} dk`; }
+  if (d) { $("dMaxSpeed").textContent = `${d.maxSpeed} km/h`; $("dTripMin").textContent = t("minutes", d.tripMinutes); }
   if (u) {
-    $("dLock").textContent = `şifre ${u.password ? "açık" : "kapalı"} · ${u.locked ? "kilitli" : "kilit açık"}`;
-    $("dPassword").textContent = u.password ? String(u.userPassword).padStart(4, "0") : "yok (şifre kapalı)";
-    $("pwState").textContent = u.password ? `şifreli (${String(u.userPassword).padStart(4, "0")})` : "şifre yok";
+    const pin = String(u.userPassword).padStart(4, "0");
+    $("dLock").textContent = t("lockState", u.password, u.locked);
+    $("dPassword").textContent = u.password ? pin : t("noPassword");
+    $("pwState").textContent = u.password ? t("pwSet", pin) : t("pwNone");
     pinEnable();
   }
 }
@@ -703,9 +875,8 @@ function updateStats() {
   $("stRecv").textContent = state.recv;
   $("stRate").textContent = state.sent ? `%${Math.min(100, Math.round(100 * state.recv / state.sent))}` : "–";
   if (state.mode && state.recv === 0 && performance.now() - state.started > 4000) {
-    setConn("bad", "Cevap yok");
-    if (state.mode === "ble")
-      state.noReplyBanner = true, showBanner("Bağlantı var ama cihaz cevap vermiyor. Scooterın açık olduğundan ve telefondaki Dualtron uygulamasının bağlı olmadığından emin olun (cihaz aynı anda tek bağlantı kabul eder).");
+    setConn("bad", "connNoReply");
+    if (state.mode === "ble") { state.noReplyBanner = true; showBanner("noReply"); }
   }
 }
 
@@ -834,38 +1005,38 @@ const dirty = new Set();
 
 function fmtValue(f, v) {
   if (f.color) return v;
-  if (f.opts) { const o = f.opts.find(([x]) => x === v); return o ? o[1] : `? (${v})`; }
-  return `${v}${f.unit ? " " + f.unit : ""}`;
+  if (f.opts) { const o = f.opts.find(([x]) => x === v); return o ? optText(o[1]) : `? (${v})`; }
+  return `${v}${f.unit ? " " + fUnit(f.unit) : ""}`;
 }
 
 function buildSettings() {
   const host = $("setGroups"); host.textContent = "";
   for (const [g, G] of Object.entries(GROUPS)) {
     const box = document.createElement("div"); box.className = "set-group";
-    const h = document.createElement("h3"); h.textContent = `${G.name} (oku ${G.read}, yaz ${G.write})`;
-    const st = document.createElement("span"); st.className = "set-state"; st.id = "st_" + g; st.textContent = "okunmadı";
+    const h = document.createElement("h3"); h.textContent = t("grpHead", lang === "en" ? GROUP_EN[g] : G.name, G.read, G.write);
+    const st = document.createElement("span"); st.className = "set-state"; st.id = "st_" + g; setT(st, "stUnread");
     h.appendChild(st);
     box.appendChild(h);
     const tbl = document.createElement("table"); tbl.className = "set";
     for (const f of FIELDS.filter(x => x.g === g)) {
       const tr = document.createElement("tr");
-      const tdL = document.createElement("td"); tdL.textContent = f.label;
+      const tdL = document.createElement("td"); tdL.textContent = fLabel(f);
       const tdC = document.createElement("td"); tdC.className = "cur"; tdC.id = "cur_" + f.id; tdC.textContent = "–";
       const tdI = document.createElement("td");
       let inp;
       if (f.opts) {
         inp = document.createElement("select");
-        for (const [v, l] of f.opts) { const o = document.createElement("option"); o.value = v; o.textContent = l; inp.appendChild(o); }
+        for (const [v, l] of f.opts) { const o = document.createElement("option"); o.value = v; o.textContent = optText(l); inp.appendChild(o); }
       } else if (f.color) {
         inp = document.createElement("input"); inp.type = "color";
       } else {
         inp = document.createElement("input"); inp.type = "number"; inp.min = f.num[0]; inp.max = f.num[1]; inp.step = 1;
       }
-      inp.id = "in_" + f.id; inp.setAttribute("aria-label", f.label);
+      inp.id = "in_" + f.id; inp.setAttribute("aria-label", fLabel(f));
       inp.addEventListener("input", () => dirty.add(f.id));
       tdI.appendChild(inp);
       const tdB = document.createElement("td");
-      const b = document.createElement("button"); b.textContent = "Yaz"; b.className = "wbtn"; b.disabled = true;
+      const b = document.createElement("button"); b.textContent = t("write"); b.className = "wbtn"; b.disabled = true;
       b.onclick = () => writeField(f);
       tdB.appendChild(b);
       tr.append(tdL, tdC, tdI, tdB);
@@ -878,13 +1049,13 @@ function buildSettings() {
 
 function renderGroup(g, fromWrite) {
   const p = state.pl[g];
-  $("st_" + g).textContent = fromWrite ? "ekran yazmayı onayladı" : "okundu";
+  setT($("st_" + g), fromWrite ? "stConfirmed" : "stRead");
   for (const f of FIELDS.filter(x => x.g === g)) {
     const v = f.get(p);
     $("cur_" + f.id).textContent = fmtValue(f, v);
     const el = $("in_" + f.id);
     if (f.opts && ![...el.options].some(o => o.value === String(v))) {   // value outside the app's list: show it anyway
-      const o = document.createElement("option"); o.value = v; o.textContent = `${v}${f.unit ? " " + f.unit : ""} (okunan)`; el.appendChild(o);
+      const o = document.createElement("option"); o.value = v; o.textContent = t("readVal", `${v}${f.unit ? " " + fUnit(f.unit) : ""}`); el.appendChild(o);
     }
     if (!dirty.has(f.id)) el.value = String(v);
   }
@@ -910,14 +1081,14 @@ function writeField(f) {
   const el = $("in_" + f.id);
   let v = f.color ? el.value : Number(el.value);
   if (f.num && (!Number.isInteger(v) || v < f.num[0] || v > f.num[1])) {
-    alert(`${f.label}: ${f.num[0]}–${f.num[1]} arası tam sayı girin.`); return;
+    alert(t("rangeAlert", fLabel(f), f.num[0], f.num[1])); return;
   }
   const old = f.get(state.pl[f.g]);
   if ($("cbConfirm").checked &&
-      !confirm(`${f.label}: ${fmtValue(f, old)} → ${fmtValue(f, v)}\n\nEkrana yazılsın mı? (komut ${GROUPS[f.g].write})`)) return;
-  sendFrame(frameFor(f, v), `${f.label} = ${fmtValue(f, v)} yaz`, true);
+      !confirm(t("writeConfirm", fLabel(f), fmtValue(f, old), fmtValue(f, v), GROUPS[f.g].write))) return;
+  sendFrame(frameFor(f, v), t("writeLog", fLabel(f), fmtValue(f, v)), true);
   dirty.delete(f.id);
-  $("st_" + f.g).textContent = "yazıldı, cevap bekleniyor…";
+  setT($("st_" + f.g), "stWritten");
   setTimeout(() => send(GROUPS[f.g].read), 700);
 }
 
@@ -925,15 +1096,15 @@ function writeField(f) {
 $("btnTime").onclick = () => {
   if (!state.mode) return;
   const d = new Date();
-  sendFrame(D.encode(134, [d.getHours(), d.getMinutes(), d.getSeconds()]), `saat ${d.toLocaleTimeString("tr-TR")} yaz`, true);
+  sendFrame(D.encode(134, [d.getHours(), d.getMinutes(), d.getSeconds()]), t("clockLog", d.toLocaleTimeString(lang === "en" ? "en-GB" : "tr-TR")), true);
 };
 /* Reboot (cmd 253): the app sends "cr" unencrypted after a random seed */
 $("btnReboot").onclick = () => {
-  if (!state.mode || !confirm("Ekran yeniden başlatılsın mı? (komut 253)")) return;
+  if (!state.mode || !confirm(t("rebootConfirm"))) return;
   const f = new Uint8Array(16);
   f[0] = 0xAA; f[1] = Math.floor(Math.random() * 10); f[2] = 253; f[3] = 99; f[4] = 114;
   f[14] = D.sum(f); f[15] = 0xEE;
-  sendFrame(f, "yeniden başlat", true);
+  sendFrame(f, t("rebootLog"), true);
 };
 buildSettings();
 
@@ -998,7 +1169,7 @@ class LineChart {
     Object.assign(this, { g, points, tNow, win });
     const svg = this.svg; svg.textContent = "";
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.setAttribute("aria-label", `${this.label} grafiği, son ${win} saniye`);
+    svg.setAttribute("aria-label", t("chartAria", t(this.label), win));
     const scale = niceScale(points.reduce((m, p) => Math.max(m, p[this.key]), 0) * 1.05, this.minMax);
     const X = t => g.x0 + (t - (tNow - win)) / win * (g.x1 - g.x0);
     const Y = v => g.y0 - v / scale.max * (g.y0 - g.y1);
@@ -1012,7 +1183,7 @@ class LineChart {
     const tickStep = win <= 30 ? 5 : win <= 60 ? 10 : 60;
     for (let s = 0; s <= win; s += tickStep)
       svgEl("text", { x: X(tNow - s), y: h - 6, "text-anchor": s === 0 ? "end" : "middle" }, axis).textContent =
-        s === 0 ? "şimdi" : `-${s >= 60 ? (s / 60) + " dk" : s + " s"}`;
+        s === 0 ? t("now") : `-${s >= 60 ? (s / 60) + " " + t("min") : s + " s"}`;
     let bandStart = null;
     for (let i = 0; i <= points.length; i++) {
       const p = points[i];
@@ -1031,10 +1202,10 @@ class LineChart {
       svgEl("path", { class: "line", d, stroke: this.color }, svg);
     } else {
       svgEl("text", { class: "empty", x: (g.x0 + g.x1) / 2, y: (g.y0 + g.y1) / 2, "text-anchor": "middle" }, svg).textContent =
-        state.mode ? "Cevap bekleniyor…" : "Veri yok. Bluetooth ile bağlanın.";
+        t(state.mode ? "waiting" : "noData");
     }
     const last = points[points.length - 1];
-    this.nowEl.textContent = last ? `şimdi ${last[this.key]} ${this.unit}` : "";
+    this.nowEl.textContent = last ? `${t("now")} ${last[this.key]} ${this.unit}` : "";
     this.drawHover();
   }
   onMove(e) {
@@ -1059,7 +1230,7 @@ class LineChart {
     const val = document.createElement("strong"); val.textContent = `${p[this.key]} ${this.unit}`;
     row.append(key, val);
     const meta = document.createElement("div"); meta.className = "tt";
-    meta.textContent = `${(this.tNow - p.t).toFixed(1)} s önce · vites ${p.gear} · ${p.voltage} V${p.brake ? " · fren" : ""}`;
+    meta.textContent = `${t("ago", (this.tNow - p.t).toFixed(1))} · ${t("gear", p.gear)} · ${p.voltage} V${p.brake ? " · " + t("brakeShort") : ""}`;
     tip.append(row, meta);
     tip.style.display = "block";
     const tw = tip.offsetWidth;
@@ -1079,8 +1250,8 @@ function makeCharts() {
   $("chartSpeed").textContent = ""; $("chartCurrent").textContent = "";
   const cs = getComputedStyle(document.body);
   charts = [
-    new LineChart($("chartSpeed"), "speed", "Hız", cs.getPropertyValue("--speed").trim(), "km/h", 10, $("speedNow")),
-    new LineChart($("chartCurrent"), "current", "Akım", cs.getPropertyValue("--current").trim(), "A", 5, $("curNow")),
+    new LineChart($("chartSpeed"), "speed", "speed", cs.getPropertyValue("--speed").trim(), "km/h", 10, $("speedNow")),
+    new LineChart($("chartCurrent"), "current", "current", cs.getPropertyValue("--current").trim(), "A", 5, $("curNow")),
   ];
 }
 let drawPending = false;
@@ -1107,8 +1278,40 @@ $("btnTheme").onclick = () => {
 };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { makeCharts(); scheduleDraw(); });
 
+/* ===== Language switch ===== */
+const staticText = [], staticTitles = [];
+(function collectStatic() {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT,
+    { acceptNode: n => n.parentElement.closest("script") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n; (n = walk.nextNode());) if (STATIC_EN[n.nodeValue.trim()]) staticText.push([n, n.nodeValue]);
+  for (const el of document.querySelectorAll("[title]")) if (STATIC_EN[el.title]) staticTitles.push([el, el.title]);
+})();
+function applyLang() {
+  const en = lang === "en";
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  for (const [n, tr] of staticText) n.nodeValue = en ? tr.replace(tr.trim(), STATIC_EN[tr.trim()]) : tr;
+  for (const [el, tr] of staticTitles) el.title = en ? STATIC_EN[tr] : tr;
+  $("btnLang").textContent = t("langBtn"); $("btnLang").title = t("langTitle");
+  for (const [el, [key, a]] of tText) if (el.isConnected) el.textContent = t(key, ...a); else tText.delete(el);
+  // settings tables: rebuild in the new language and refill what was read (unsaved edits are dropped)
+  dirty.clear(); buildSettings();
+  for (const g in GROUPS) if (state.pl[g]) renderGroup(g, false);
+  enableWrites();
+  if (state.info) showInfo(state.info);
+  showTemps(); showSettings(); showDropInfo();
+  scheduleDraw();
+}
+$("btnLang").onclick = () => {
+  lang = lang === "en" ? "tr" : "en";
+  localStorage.setItem("lang", lang);
+  applyLang();
+};
+
 setStatus($("vBrake"), "", "–"); setStatus($("vErr"), "", "–");
-makeCharts(); scheduleDraw();
+setConn("", "connNone");
+makeCharts();
+applyLang();
 window.dualtronBle = { D, FrameReader, state };   // for console debugging and tests
 </script>
 </body>
