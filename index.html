@@ -1322,9 +1322,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { ma
 
 /* ===== Foldable sections =====
    Click a section title to open or close it. The choice is kept in localStorage.
-   With nothing saved: all open on a wide screen; on a phone only live data, charts, settings and device. */
+   With nothing saved only live data is open. */
 const folds = [...document.querySelectorAll(".fold")];
-const PHONE_OPEN = ["liveCard", "chartCard", "setCard", "devCard"];
 let foldSaved = {};
 try { foldSaved = JSON.parse(localStorage.getItem("fold") || "{}"); } catch { }
 function setFold(sec, open, save = true) {
@@ -1342,8 +1341,7 @@ for (const sec of folds) {
   h.setAttribute("role", "button"); h.tabIndex = 0;
   h.onclick = () => setFold(sec, sec.classList.contains("closed"));
   h.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); h.onclick(); } };
-  const phone = matchMedia("(max-width: 640px)").matches;
-  setFold(sec, foldSaved[sec.id] ?? (!phone || PHONE_OPEN.includes(sec.id)), false);
+  setFold(sec, foldSaved[sec.id] ?? sec.id === "liveCard", false);
 }
 $("btnFold").onclick = () => {
   const open = folds.every(f => f.classList.contains("closed"));
