@@ -25,6 +25,14 @@ Firefox'ta çalışmaz). Sayfa https üzerinden veya yerel dosya olarak açılma
 
 Telefondaki Dualtron uygulaması bağlıyken ekran ikinci bağlantıyı kabul etmeyebilir.
 
+### Demo (sahte ekran)
+
+Donanım olmadan denemek için **Demo (sahte ekran)**'a basın: sayfa ekranı kendi içinde
+taklit eder (gerçek BLE kullanılmaz, her tarayıcıda çalışır). Ayarlar okunur ve yazılır,
+model adı / şifre / kilit komutları işlenir, canlı veri açılan **Gaz / Fren / Hata**
+düğmeleriyle oynatılır. Değerler simüledir; gerçek protokol çözücüyü ve "Yaz" akışını
+donanıma dokunmadan test etmek içindir.
+
 Sayfa yalnızca "Yaz" butonlarıyla yazar. Şifre ve kilit, fabrika sıfırlama, BMS komutları ve
 yazılım güncelleme bilerek eklenmedi.
 
