@@ -204,7 +204,6 @@ table.set .wbtn { padding: 2px 10px; }
 <header>
   <h1>Dualtron BLE Paneli</h1>
   <button id="btnConnect" class="primary">Bluetooth ile bağlan</button>
-  <button id="btnDemo">Demo (sahte ekran)</button>
   <button id="btnStop" disabled>Durdur</button>
   <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Bağlı değil</span></span>
   <span class="spacer"></span>
@@ -225,16 +224,6 @@ table.set .wbtn { padding: 2px 10px; }
         <dt>Şifre / kilit</dt><dd id="dLock">–</dd>
         <dt>Kayıtlı şifre</dt><dd id="dPassword">–</dd>
       </dl>
-    </section>
-
-    <section class="card" id="demoCard" hidden>
-      <h2>Demo ekran (simüle)</h2>
-      <div class="toggles">
-        <button id="dGas">Gaz</button>
-        <button id="dBrake">Fren</button>
-        <button id="dErr">Hata</button>
-      </div>
-      <p class="hint">Gerçek donanım yok: sayfa ekranı taklit ediyor. Ayarları okuyup yazabilir, canlı veriyi bu düğmelerle oynatabilirsin. Değerler simüledir.</p>
     </section>
 
     <section class="card">
@@ -478,7 +467,7 @@ function showBanner(text) { $("banner").textContent = text; $("banner").style.di
 
 if (!("bluetooth" in navigator)) {
   $("btnConnect").disabled = true;
-  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz). \"Demo (sahte ekran)\" burada da çalışır.");
+  showBanner("Bu tarayıcı Web Bluetooth desteklemiyor. Masaüstünde veya Android'de Chrome ya da Edge kullanın (iPhone'da çalışmaz).");
 }
 
 /* ===== Connection ===== */
@@ -517,103 +506,19 @@ $("btnConnect").onclick = async () => {
 
 $("btnStop").onclick = () => stop();
 
-/* ===== Demo display (simulated, no hardware) =====
-   The real panel writes frames to a BLE characteristic; here a fake characteristic
-   feeds each frame to disp.answer() and sends the reply back through onBytes(),
-   so the whole panel (read, write, live data) works without a scooter. */
-const disp = {
-  gas: false, brake: false, err: false, speed: 0, trip: 0, temp: 32, model: "DUALTRON DEMO",
-  reset() { this.speed = 0; this.trip = 0; this.temp = 32; this.gas = this.brake = this.err = false; state.lastTemp = null; },
-  system: [30, 84, 110, 0, 0x40, (3 << 5) | 0x10, 35, 0, 0, 0, 110],   // 84 V, 11.0 in, 3 gears
-  user:   [0, 0, 45, (2 << 4) | 3, (1 << 5) | 8 | 2, 10, 0, 0x80, 0, 0x80 | 80, 48],
-  user2:  [100, 100, 0x10 | 2, 0, 1 | (3 << 1), 0x08, 0, 0, 0, 0, 0],
-  light:  [0x80 | 3, 20, 255, 0, 0, 0, 255, 0, 0, 0, 255],
-  /* guess at how the display applies a user write: only the bits of the field the selector names */
-  mergeUser(w) {
-    const u = this.user.slice(), take = (i, m) => { u[i] = (u[i] & ~m & 0xFF) | (w[i] & m); };
-    const P0 = { 1: [[2, 0x7F]], 2: [[2, 0x80]], 4: [[3, 7]], 8: [[3, 8]], 16: [[3, 0x70]], 32: [[3, 0x80]], 64: [[4, 7]], 128: [[4, 8]] };
-    const P1 = { 1: [[4, 0xE0]], 2: [[5, 31]], 4: [[5, 32]], 8: [[5, 64]], 16: [[5, 0x80], [10, 0x37]], 32: [[6, 0xFF], [7, 0xFF]], 128: [[8, 31], [7, 64]] };
-    const sel0 = w[0] !== u[0] && P0[w[0]], sel1 = w[1] !== u[1] && P1[w[1]];
-    if (sel0) sel0.forEach(([i, m]) => take(i, m));
-    else if (sel1) sel1.forEach(([i, m]) => take(i, m));
-    else if (w[1] === 0) { take(8, 0x60); take(9, 0xFF); }
-    else take(8, 0x80);
-    this.user = u;
-    return u;
-  },
-  answer(req) {
-    if (req[2] === D.MODEL_WRITE) {                 // plain, not encrypted
-      this.model = String.fromCharCode(...Array.from(req.slice(4, 4 + req[3]))).replace(/\0+$/, "");
-      return D.encode(D.MODEL_WRITE, Array.from(req.slice(3, 14)));
-    }
-    const r = D.decode(req);
-    if (r.cmd === 253 || r.cmd === 134) return D.encode(r.cmd, []);   // reboot / clock: bare ack
-    const wg = { 129: "system", 130: "user", 138: "user2", 131: "light" }[r.cmd];
-    if (wg) {
-      if (wg === "user") return D.encode(r.cmd, this.mergeUser(r.p));
-      this[wg] = r.p.slice();
-      return D.encode(r.cmd, this[wg]);
-    }
-    const rg = { 1: "system", 2: "user", 10: "user2", 3: "light" }[r.cmd];
-    if (rg) return D.encode(r.cmd, this[rg]);
-    let p = new Array(11).fill(0);
-    if (r.cmd === D.CMD.INFO) {
-      const target = this.brake ? 0 : this.gas ? 45 : 0, prev = this.speed;
-      this.speed += (target - this.speed) * (this.brake ? 0.35 : 0.12) + (target ? (Math.random() - 0.5) : 0);
-      this.speed = Math.max(0, this.speed);
-      this.trip += this.speed / 3600;
-      const cur = this.brake || !this.gas ? 0 : Math.round(4 + Math.max(0, this.speed - prev) * 8 + Math.random() * 2);
-      const trip10 = Math.round(this.trip * 10), odo = 1234 + Math.floor(this.trip);
-      p = [(this.brake << 7) | (this.err << 6), 78, trip10 & 255, ((trip10 >> 8) & 15) | (2 << 4) | ((odo >> 16) << 7),
-           (odo >> 8) & 255, odo & 255, Math.round(this.speed), Math.min(100, cur * 3), cur, 70 - Math.round(cur / 8), 52];
-    } else if (r.cmd === D.CMD.DEVICE2) {
-      this.temp += this.gas ? 0.4 : -0.1; this.temp = Math.max(30, this.temp);
-      p = [Math.round(this.temp), 12, 0, 61, 0, 0, 55, 48, 3, 2, 0];
-    } else if (r.cmd === D.CMD.TEMP) {
-      p = [0, 0, 0, 0, 0, 0, 0, 0, 0x40, Math.round(this.temp + 6), 0];
-    }
-    return D.encode(r.cmd, p);
-  },
-};
-/* a stand-in for the BLE write characteristic: answers go back through onBytes */
-const demoWriteCh = {
-  properties: { write: true },
-  writeValueWithResponse(f) { return this._w(f); },
-  writeValueWithoutResponse(f) { return this._w(f); },
-  _w(f) {
-    const reply = disp.answer(f instanceof Uint8Array ? f : new Uint8Array(f));
-    setTimeout(() => { if (state.mode === "demo") onBytes(reply); }, 12);
-    return Promise.resolve();
-  },
-};
-function demoToggle(btn, key) {
-  $(btn).onclick = () => { disp[key] = !disp[key]; $(btn).classList.toggle("on", disp[key]); };
-}
-demoToggle("dGas", "gas"); demoToggle("dBrake", "brake"); demoToggle("dErr", "err");
-
-$("btnDemo").onclick = () => {
-  disp.reset();
-  for (const b of ["dGas", "dBrake", "dErr"]) $(b).classList.remove("on");
-  state.device = null;
-  state.writeCh = demoWriteCh;
-  $("dName").textContent = disp.model;
-  start("demo");
-};
-
 function start(mode) {
   if (state.mode) stop(true);
   showBanner("");
   state.mode = mode;
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
-  $("btnConnect").disabled = true; $("btnDemo").disabled = true; $("btnStop").disabled = false;
-  $("demoCard").hidden = mode !== "demo";
+  $("btnConnect").disabled = true; $("btnStop").disabled = false;
   $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
   state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
   for (const g in GROUPS) $("st_" + g).textContent = "okunmadı";
   enableWrites();
-  setConn("warn", mode === "demo" ? "Demo: cevap bekleniyor" : "Bağlandı: cevap bekleniyor");
+  setConn("warn", "Bağlandı: cevap bekleniyor");
   readSettings();
   send(D.CMD.DEVICE2); send(D.CMD.TEMP);
   fastTick();
@@ -627,8 +532,7 @@ function stop(keepBanner) {
   clearTimeout(state.fastTimer); clearInterval(state.slowTimer);
   state.device = state.writeCh = state.notifyCh = null;
   if (dev) try { dev.gatt.disconnect(); } catch (_) {}
-  $("btnConnect").disabled = !("bluetooth" in navigator); $("btnDemo").disabled = false; $("btnStop").disabled = true;
-  $("demoCard").hidden = true;
+  $("btnConnect").disabled = !("bluetooth" in navigator); $("btnStop").disabled = true;
   $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true; $("btnPinSet").disabled = true; $("btnPinOff").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
   enableWrites();
@@ -727,7 +631,7 @@ function onBytes(bytes) {
     else if (d.cmd === D.CMD.TEMP) { state.temp = D.temp(d.p); showTemps(); }
     else if (d.cmd === D.MODEL_WRITE)
       $("nickInfo").textContent = `Ekranın cevabı (cmd ${d.cmd}): ${D.ascii(f.slice(3, 14))}`;
-    setConn("ok", state.mode === "demo" ? "Demo çalışıyor" : "Cihaz cevap veriyor");
+    setConn("ok", "Cihaz cevap veriyor");
     if (state.noReplyBanner) { showBanner(""); state.noReplyBanner = false; }
   }
   const notes = [];
