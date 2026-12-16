@@ -488,6 +488,8 @@ const STR = {
   lockState: [(pw, locked) => `şifre ${pw ? "açık" : "kapalı"} · ${locked ? "kilitli" : "kilit açık"}`,
               (pw, locked) => `password ${pw ? "on" : "off"} · ${locked ? "locked" : "unlocked"}`],
   noPassword: ["yok (şifre kapalı)", "none (password off)"],
+  pwWait: ["ekrandan okunuyor…", "reading from the display…"],
+  pwNoRead: ["ekran kullanıcı ayarlarını göndermedi (komut 2)", "the display did not send its user settings (command 2)"],
   pwSet: [pin => `şifreli (${pin})`, pin => `password set (${pin})`], pwNone: ["şifre yok", "no password"],
   grpHead: [(n, r, w) => `${n} (oku ${r}, yaz ${w})`, (n, r, w) => `${n} (read ${r}, write ${w})`],
   stUnread: ["okunmadı", "not read"], stRead: ["okundu", "read"], stConfirmed: ["ekran yazmayı onayladı", "display confirmed the write"],
@@ -714,10 +716,11 @@ function start(mode) {
   state.mode = mode;
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
+  state.readTries = 0; state.nextRead = performance.now() + 2500;
+  state.pl = { sys: null, user: null, user2: null, light: null }; state.user = null; dirty.clear();
   $("btnConnect").disabled = true; $("btnStop").disabled = false;
   $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
-  state.pl = { sys: null, user: null, user2: null, light: null }; dirty.clear();
   for (const g in GROUPS) setT($("st_" + g), "stUnread");
   enableWrites();
   setConn("warn", "connWait");
@@ -741,11 +744,29 @@ function stop(keepBanner) {
   setConn("", "connNone");
 }
 
+$("btnReadSettings").onclick = () => {
+  if (!state.mode) return;
+  state.readTries = 0; state.nextRead = performance.now() + 2500;
+  readSettings(); pinEnable();
+};
+
 function readSettings() { send(D.CMD.SYSTEM); send(D.CMD.USER); send(D.CMD.USER2); send(D.CMD.LIGHT); }
+
+/* Some displays miss the first settings requests (sent right after connecting):
+   ask again for every group that has not answered yet, every 2.5 s, up to 12 times. */
+function retryMissingReads() {
+  if (performance.now() < state.nextRead) return;
+  const missing = Object.keys(GROUPS).filter(g => !state.pl[g]);
+  if (!missing.length || state.readTries >= 12) return;
+  state.readTries++; state.nextRead = performance.now() + 2500;
+  for (const g of missing) send(GROUPS[g].read);
+  if (state.readTries >= 12 && !state.pl.user) setT($("pwState"), "pwNoRead");
+}
 
 function fastTick() {
   if (!state.mode) return;
   if (state.pending < 4) send(D.CMD.INFO);    // skip a poll if the radio is behind
+  retryMissingReads();
   updateStats();
   state.fastTimer = setTimeout(fastTick, Math.max(200, parseInt($("inPeriod").value, 10) || 1000));
 }
@@ -782,6 +803,7 @@ $("btnWipeName").onclick = async () => {
 /* ===== Lock password ===== */
 function pinEnable() {
   const on = !!state.mode && !!state.pl.user;
+  if (state.mode && !state.pl.user && (state.readTries || 0) < 12) setT($("pwState"), "pwWait");
   $("btnPinSet").disabled = !on || !/^\d{4}$/.test($("inPin").value);
   $("btnPinOff").disabled = !on || !(state.user && state.user.password);
 }
