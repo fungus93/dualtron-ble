@@ -492,7 +492,8 @@ const STR = {
   pwNoRead: ["ekran kullanıcı ayarlarını göndermedi (komut 2)", "the display did not send its user settings (command 2)"],
   pwSet: [pin => `şifreli (${pin})`, pin => `password set (${pin})`], pwNone: ["şifre yok", "no password"],
   grpHead: [(n, r, w) => `${n} (oku ${r}, yaz ${w})`, (n, r, w) => `${n} (read ${r}, write ${w})`],
-  stUnread: ["okunmadı", "not read"], stRead: ["okundu", "read"], stConfirmed: ["ekran yazmayı onayladı", "display confirmed the write"],
+  stUnread: ["okunmadı", "not read"], stEmpty: ["ekran boş cevap verdi (desteklemiyor)", "the display sent an empty reply (not supported)"],
+  emptyReply: ["boş cevap (ekran bu komutu desteklemiyor)", "empty reply (the display does not support this command)"], stRead: ["okundu", "read"], stConfirmed: ["ekran yazmayı onayladı", "display confirmed the write"],
   stWritten: ["yazıldı, cevap bekleniyor…", "written, waiting for a reply…"],
   write: ["Yaz", "Write"],
   readVal: [v => `${v} (okunan)`, v => `${v} (read)`],
@@ -716,7 +717,7 @@ function start(mode) {
   state.mode = mode;
   state.sent = state.recv = state.badSum = 0; state.pending = 0; state.started = performance.now();
   state.chain = Promise.resolve();
-  state.readTries = 0; state.nextRead = performance.now() + 2500;
+  state.readTries = 0; state.nextRead = performance.now() + 2500; state.empty = new Set();
   state.pl = { sys: null, user: null, user2: null, light: null }; state.user = null; dirty.clear();
   $("btnConnect").disabled = true; $("btnStop").disabled = false;
   $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
@@ -746,7 +747,7 @@ function stop(keepBanner) {
 
 $("btnReadSettings").onclick = () => {
   if (!state.mode) return;
-  state.readTries = 0; state.nextRead = performance.now() + 2500;
+  state.readTries = 0; state.nextRead = performance.now() + 2500; state.empty = new Set();
   readSettings(); pinEnable();
 };
 
@@ -756,7 +757,7 @@ function readSettings() { send(D.CMD.SYSTEM); send(D.CMD.USER); send(D.CMD.USER2
    ask again for every group that has not answered yet, every 2.5 s, up to 12 times. */
 function retryMissingReads() {
   if (performance.now() < state.nextRead) return;
-  const missing = Object.keys(GROUPS).filter(g => !state.pl[g]);
+  const missing = Object.keys(GROUPS).filter(g => !state.pl[g] && !state.empty.has(g));
   if (!missing.length || state.readTries >= 12) return;
   state.readTries++; state.nextRead = performance.now() + 2500;
   for (const g of missing) send(GROUPS[g].read);
@@ -803,7 +804,8 @@ $("btnWipeName").onclick = async () => {
 /* ===== Lock password ===== */
 function pinEnable() {
   const on = !!state.mode && !!state.pl.user;
-  if (state.mode && !state.pl.user && (state.readTries || 0) < 12) setT($("pwState"), "pwWait");
+  if (state.mode && !state.pl.user)
+    setT($("pwState"), state.empty.has("user") || state.readTries >= 12 ? "pwNoRead" : "pwWait");
   $("btnPinSet").disabled = !on || !/^\d{4}$/.test($("inPin").value);
   $("btnPinOff").disabled = !on || !(state.user && state.user.password);
 }
@@ -842,6 +844,14 @@ function onBytes(bytes) {
     const d = D.decode(f);
     state.recv++;
     if (!d.sumOk) state.badSum++;
+    /* Some displays answer a read they do not support with all-zero, unencrypted bytes.
+       Decoding those gives garbage (0 - secret), so keep them out of the settings. */
+    if (f.slice(3, 14).every(b => b === 0) && d.cmd !== D.CMD.INFO) {
+      addLog(`RX ${D.hex(f)}  → ${cmdName(d.cmd)}: ${t("emptyReply")}`);
+      const g = GROUP_BY_CMD[d.cmd];
+      if (g) { state.empty.add(g); setT($("st_" + g), "stEmpty"); if (g === "user") pinEnable(); }
+      continue;
+    }
     addLog(`RX ${D.hex(f)}  → ${cmdName(d.cmd)}: ${D.hex(d.p)}${d.sumOk ? "" : t("sumBad")}`);
     if (d.cmd === D.CMD.INFO) onInfo(D.info(d.p), f);
     else if (GROUP_BY_CMD[d.cmd]) {
