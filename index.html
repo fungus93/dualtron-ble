@@ -101,6 +101,7 @@ aside { display: flex; flex-direction: column; gap: 16px; }
 .assist { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .assist button { padding: 6px 0; }
 .toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+#buildStamp { position: fixed; right: 6px; bottom: 4px; font-size: 10px; color: var(--text-secondary); opacity: .55; pointer-events: none; user-select: none; }
 .hint { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
 .hex { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--text-secondary); }
 
@@ -374,6 +375,7 @@ table.set .wbtn { padding: 2px 10px; }
     </section>
   </div>
 </main>
+<div id="buildStamp" title="Sürüm / tarih (TR saati)">v3 · 2026-12-16 14:00</div>
 
 <script>
 "use strict";
