@@ -296,6 +296,7 @@ table.set .wbtn { padding: 2px 10px; }
           <option value="EY1">EY1</option>
         </select>
       </div>
+      <p class="hint" id="otaDetected"></p>
       <button id="btnOtaEnter" disabled style="width:100%">1) Ekranı OTA'ya al</button>
       <div class="row" style="margin-top:8px"><label for="inOtaHex">Firmware (.hex)</label><input id="inOtaHex" type="file" accept=".hex,.HEX"></div>
       <button id="btnOtaFlash" style="width:100%">2) Bootloader'a bağlan ve yükle</button>
@@ -399,7 +400,7 @@ table.set .wbtn { padding: 2px 10px; }
     </section>
   </div>
 </main>
-<div id="buildStamp" title="Sürüm / tarih (TR saati)">v4 · 2026-12-29 03:10</div>
+<div id="buildStamp" title="Sürüm / tarih (TR saati)">v5 · 2026-12-29 03:26</div>
 
 <script>
 "use strict";
@@ -559,6 +560,8 @@ const STR = {
   otaDone: ["Bitti. Ekran yeni yazılımla yeniden başlayacak.", "Done. The display will restart with the new firmware."],
   otaErr: [m => "Hata: " + m, m => "Error: " + m],
   otaLogStep: [s => s, s => s],
+  otaDetected: [(raw, m) => `algılanan: ${raw} → ${m}`, (raw, m) => `detected: ${raw} → ${m}`],
+  otaDetectNone: [raw => `algılanan: ${raw} (model tanınmadı, elle seç)`, raw => `detected: ${raw} (model not recognised, pick manually)`],
 };
 /* Settings editor: English field labels (by field id), group names, option texts and units */
 const FIELD_EN = {
@@ -748,6 +751,7 @@ $("btnConnect").onclick = async () => {
       e => onBytes(new Uint8Array(e.target.value.buffer, e.target.value.byteOffset, e.target.value.byteLength)));
     await state.notifyCh.startNotifications();
     state.device = device;
+    otaAutoDetect(gatt);                      // preselect the OTA model from 2A29
     device.addEventListener("gattserverdisconnected", () => {
       if (state.mode === "ble") { stop(); showBanner("lost"); }
     });
@@ -1472,6 +1476,32 @@ function otaLog(line) {
   const el = $("otaLog"); el.textContent += line + "\n"; el.scrollTop = el.scrollHeight;
 }
 function otaBar(frac) { $("otaBar").style.width = Math.max(0, Math.min(1, frac)) * 100 + "%"; }
+
+/* Model from the manufacturer string (2A29) — same branching as the app's DeviceInfoFragment. */
+function detectModel(s) {
+  s = (s || "").toUpperCase();
+  let m = null;
+  if (s.includes("EY2")) m = "EY2";
+  else if (s.includes("EY3")) m = "NEW EY3";
+  else if (s.includes("EY1")) m = "EY1";
+  else if (s.includes("EY4")) m = "EY4";
+  else if (s.includes("EYSN")) m = "EYSN";
+  else if (s.includes("EYSNS")) m = "EYSNS";
+  if (s.includes("EY2S")) m = "EY2S";      // app overrides after the chain
+  if (s.includes("EYA")) m = "EYA";
+  return m;
+}
+async function otaAutoDetect(gatt) {
+  try {
+    const di = await gatt.getPrimaryService(D.DEVINFO);
+    const mc = await di.getCharacteristic(D.MANUFACTURER);
+    const raw = new TextDecoder().decode(await mc.readValue()).replace(/\0+$/, "").trim();
+    if (!raw) return;
+    const m = detectModel(raw);
+    if (m) { $("selOtaModel").value = m; setT($("otaDetected"), "otaDetected", raw, m); }
+    else setT($("otaDetected"), "otaDetectNone", raw);
+  } catch (_) { /* no Device Information service */ }
+}
 
 /* 1) Put the display into OTA mode (uses the live FE60 connection). */
 $("btnOtaEnter").onclick = async () => {
