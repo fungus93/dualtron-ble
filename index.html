@@ -282,6 +282,30 @@ table.set .wbtn { padding: 2px 10px; }
       <p class="hint" id="pinInfo">4 haneli PIN girip "Şifre koy" deyince ekran kilitlenir ve açılırken bu PIN sorulur. PIN'i not et: kaybolursa açmak zorlaşır. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.</p>
     </section>
 
+    <section class="card fold" id="otaCard">
+      <h2>Yazılım güncelleme (OTA)</h2>
+      <div class="row"><label for="selOtaModel">Ekran modeli</label>
+        <select id="selOtaModel">
+          <option value="EY4" selected>EY4</option>
+          <option value="NEW EY3">New EY3</option>
+          <option value="EY2">EY2</option>
+          <option value="EY2S">EY2S</option>
+          <option value="EYSN">EYSN</option>
+          <option value="EYSNS">EYSNS</option>
+          <option value="EYA">EYA</option>
+          <option value="EY1">EY1</option>
+        </select>
+      </div>
+      <button id="btnOtaEnter" disabled style="width:100%">1) Ekranı OTA'ya al</button>
+      <div class="row" style="margin-top:8px"><label for="inOtaHex">Firmware (.hex)</label><input id="inOtaHex" type="file" accept=".hex,.HEX"></div>
+      <button id="btnOtaFlash" style="width:100%">2) Bootloader'a bağlan ve yükle</button>
+      <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:8px"><div id="otaBar" style="height:100%;width:0;background:#3b82f6;transition:width .1s"></div></div>
+      <div class="row" style="margin-top:6px"><label>Durum</label><b id="otaStatus">–</b></div>
+      <pre class="log" id="otaLog" style="max-height:120px;overflow:auto"></pre>
+      <p class="hint" id="otaInfo">1) Panel ekrana bağlıyken "OTA'ya al"a bas: ekrana model anahtarı (ör. miniey4) yazılır, ekran kendini bootloader'a resetler ve "otaotaota" adıyla yeniden yayına başlar. 2) ".hex" seç, sonra "Bootloader'a bağlan ve yükle"ye bas ve listeden "otaotaota" cihazını seç.</p>
+      <details class="note"><summary>Notlar</summary><p class="hint" id="otaNote">⚠️ Yükleme bitmeden kesilirse ekran kalıcı olarak "otaotaota"da takılır (brick). Batarya dolu, scooter hareketsiz olsun, işlem bitene kadar bağlantıyı kesme. Sürüm düşürmek için eski ".hex" dosyasını kendin sağlamalısın. Protokol ve adımlar resmi Dualtron uygulamasının WCH OTA kütüphanesinden (cn.wch.otalib) birebir çıkarıldı. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.</p></details>
+    </section>
+
   </aside>
 
   <div class="content">
@@ -375,7 +399,7 @@ table.set .wbtn { padding: 2px 10px; }
     </section>
   </div>
 </main>
-<div id="buildStamp" title="Sürüm / tarih (TR saati)">v3 · 2026-12-16 14:00</div>
+<div id="buildStamp" title="Sürüm / tarih (TR saati)">v4 · 2026-12-29 03:10</div>
 
 <script>
 "use strict";
@@ -434,6 +458,14 @@ const STATIC_EN = {
   "TX göster": "Show TX", "Duraklat": "Pause",
   "Her satır: kablodaki şifreli paket, ok işaretinden sonra komut ve çözülmüş 11 veri baytı.":
     "Each line: the encrypted frame as sent over the air; after the arrow, the command and the 11 decoded data bytes.",
+  "Yazılım güncelleme (OTA)": "Firmware update (OTA)",
+  "Ekran modeli": "Display model",
+  "1) Ekranı OTA'ya al": "1) Put the display into OTA",
+  "2) Bootloader'a bağlan ve yükle": "2) Connect bootloader & flash",
+  "1) Panel ekrana bağlıyken \"OTA'ya al\"a bas: ekrana model anahtarı (ör. miniey4) yazılır, ekran kendini bootloader'a resetler ve \"otaotaota\" adıyla yeniden yayına başlar. 2) \".hex\" seç, sonra \"Bootloader'a bağlan ve yükle\"ye bas ve listeden \"otaotaota\" cihazını seç.":
+    "1) With the panel connected to the display, press \"Put into OTA\": the model keyword (e.g. miniey4) is written, the display resets into its bootloader and re-advertises as \"otaotaota\". 2) Pick a \".hex\", then press \"Connect bootloader & flash\" and choose the \"otaotaota\" device from the list.",
+  "⚠️ Yükleme bitmeden kesilirse ekran kalıcı olarak \"otaotaota\"da takılır (brick). Batarya dolu, scooter hareketsiz olsun, işlem bitene kadar bağlantıyı kesme. Sürüm düşürmek için eski \".hex\" dosyasını kendin sağlamalısın. Protokol ve adımlar resmi Dualtron uygulamasının WCH OTA kütüphanesinden (cn.wch.otalib) birebir çıkarıldı. Yalnızca kendi cihazlarında veya sahibinin izniyle kullan.":
+    "⚠️ If flashing is interrupted before it finishes, the display stays stuck in \"otaotaota\" for good (brick). Keep the battery charged, the scooter still, and do not disconnect until it finishes. To downgrade you must supply the old \".hex\" yourself. The protocol and steps were taken verbatim from the official Dualtron app's WCH OTA library (cn.wch.otalib). Use this only on your own devices or with the owner's permission.",
 };
 const STR = {
   title: ["Dualtron BLE Paneli", "Dualtron BLE Panel"],
@@ -510,6 +542,23 @@ const STR = {
   waiting: ["Cevap bekleniyor…", "Waiting for a reply…"], noData: ["Veri yok. Bluetooth ile bağlanın.", "No data. Connect via Bluetooth."],
   ago: [s => `${s} s önce`, s => `${s} s ago`], brakeShort: ["fren", "brake"],
   speed: ["Hız", "Speed"], current: ["Akım", "Current"],
+  otaEnterConfirm: [k => `Ekran OTA moduna alınsın mı? Ekrana "${k}" yazılacak, ekran kapanıp "otaotaota" olarak yeniden yayına başlayacak.\n\nBundan sonra yüklemeyi tamamlaman şart; yarım kalırsa ekran brick olur.`,
+                    k => `Put the display into OTA mode? "${k}" will be written, the display will reboot and re-advertise as "otaotaota".\n\nYou must then complete the flash; leaving it half-done bricks the display.`],
+  otaNoConn: ["Önce Bluetooth ile ekrana bağlan.", "Connect to the display via Bluetooth first."],
+  otaEntering: ["OTA komutu gönderiliyor…", "Sending the OTA command…"],
+  otaEnterSent: ['Gönderildi. Ekran "otaotaota" olarak yeniden yayına başlayacak. Şimdi ".hex" seçip "Bootloader\'a bağlan ve yükle"ye bas.',
+                 'Sent. The display will re-advertise as "otaotaota". Now pick a ".hex" and press "Connect bootloader & flash".'],
+  otaHexNeeded: ["Önce bir .hex dosyası seç.", "Pick a .hex file first."],
+  otaPickFail: [m => "Cihaz seçilemedi: " + m, m => "Could not pick a device: " + m],
+  otaConnecting: ["Bootloader'a bağlanılıyor…", "Connecting to the bootloader…"],
+  otaInfoRead: [(ty, c) => `Bağlandı: slot ${ty}, çip ${c}`, (ty, c) => `Connected: slot ${ty}, chip ${c}`],
+  otaUnknownChip: ["Bilinmeyen çip; bu cihaz desteklenmiyor.", "Unknown chip; this device is not supported."],
+  otaImgBad: ["Seçilen .hex bu cihazın bankasına uymuyor (yanlış model/sürüm?).", "The chosen .hex does not fit this device's bank (wrong model/version?)."],
+  otaErasing: ["Siliniyor…", "Erasing…"],
+  otaFlashing: [(ph, p) => `${ph === "verify" ? "Doğrulama" : "Yazma"} %${p}`, (ph, p) => `${ph === "verify" ? "Verify" : "Program"} ${p}%`],
+  otaDone: ["Bitti. Ekran yeni yazılımla yeniden başlayacak.", "Done. The display will restart with the new firmware."],
+  otaErr: [m => "Hata: " + m, m => "Error: " + m],
+  otaLogStep: [s => s, s => s],
 };
 /* Settings editor: English field labels (by field id), group names, option texts and units */
 const FIELD_EN = {
@@ -724,6 +773,7 @@ function start(mode) {
   $("btnConnect").disabled = true; $("btnStop").disabled = false;
   $("btnReadSettings").disabled = false; $("btnWipeName").disabled = false; pinEnable();
   $("btnTime").disabled = false; $("btnReboot").disabled = false;
+  $("btnOtaEnter").disabled = false;
   for (const g in GROUPS) setT($("st_" + g), "stUnread");
   enableWrites();
   setConn("warn", "connWait");
@@ -743,6 +793,7 @@ function stop(keepBanner) {
   $("btnConnect").disabled = !("bluetooth" in navigator); $("btnStop").disabled = true;
   $("btnReadSettings").disabled = true; $("btnWipeName").disabled = true; $("btnPinSet").disabled = true; $("btnPinOff").disabled = true;
   $("btnTime").disabled = true; $("btnReboot").disabled = true;
+  $("btnOtaEnter").disabled = true;
   enableWrites();
   setConn("", "connNone");
 }
@@ -1380,6 +1431,152 @@ for (const sec of folds) {
 $("btnFold").onclick = () => {
   const open = folds.every(f => f.classList.contains("closed"));
   for (const f of folds) setFold(f, open);
+};
+
+/* ===== Firmware update (OTA): WCH CH58x, ported verbatim from the app's cn.wch.otalib =====
+   Enter OTA = write the model keyword (e.g. "miniey4") as plain ASCII to FE63 on service FE60.
+   The display reboots into its WCH bootloader (service FEE0, char FEE1, name "otaotaota").
+   Upload = image-info (0x84) -> erase (0x81) -> program (0x80) -> verify (0x82) -> end (0x83). */
+const OTA = {
+  SERVICE: 0xfee0, CHAR: 0xfee1, APP_WRITE_OTA: 0xfe63,
+  KEYWORD: { EY1: "miniey1", EY2: "miniey2", EY2S: "miniey2s", "NEW EY3": "miniey3",
+             EY4: "miniey4", EYSN: "minieysn", EYSNS: "minieysns", EYA: "minieyA" },
+  ADDR_BASE: 16,                                  // CH583 (updateAddressBase)
+  le16: v => [v & 0xff, (v >> 8) & 0xff],
+  u32: (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0,
+  /* Intel HEX -> { data, startAddr } (FileParseUtil.parseHexFile) */
+  parseHex(text) {
+    let base = 0, format = 0, minA = -1, maxA = -1, lastLen = 0, total = 0;
+    const elems = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim(); if (!line) continue;
+      if (line[0] !== ":") throw new Error("hex ':' ?");
+      const len = parseInt(line.substr(1, 2), 16), off = parseInt(line.substr(3, 4), 16), type = parseInt(line.substr(7, 2), 16);
+      const data = []; for (let i = 0; i < len; i++) data.push(parseInt(line.substr(9 + i * 2, 2), 16));
+      if (type === 0) {
+        const addr = format === 0 ? off : format === 2 ? (base << 4) + off : (base << 16) + off;
+        minA = minA < 0 ? addr : Math.min(addr, minA);
+        if (maxA < 0 || addr >= maxA) { maxA = addr; lastLen = data.length; }
+        elems.push({ addr, data }); total += data.length;
+      } else if (type === 1) break;
+      else if (type === 2) { base = (data[0] << 8) | data[1]; format = 2; }
+      else if (type === 4) { base = (data[0] << 8) | data[1]; format = 4; }
+    }
+    const size = Math.max((maxA - minA) + lastLen, total);
+    const out = new Uint8Array(size);
+    for (const e of elems) out.set(e.data, e.addr - minA);
+    return { data: out, startAddr: minA };
+  },
+};
+function otaLog(line) {
+  const el = $("otaLog"); el.textContent += line + "\n"; el.scrollTop = el.scrollHeight;
+}
+function otaBar(frac) { $("otaBar").style.width = Math.max(0, Math.min(1, frac)) * 100 + "%"; }
+
+/* 1) Put the display into OTA mode (uses the live FE60 connection). */
+$("btnOtaEnter").onclick = async () => {
+  if (!state.mode || !state.device) { setT($("otaStatus"), "otaNoConn"); return; }
+  const model = $("selOtaModel").value, key = OTA.KEYWORD[model];
+  if (!key) return;
+  if (!confirm(t("otaEnterConfirm", key))) return;
+  $("btnOtaEnter").disabled = true;
+  try {
+    setT($("otaStatus"), "otaEntering");
+    const svc = await state.device.gatt.getPrimaryService(D.SERVICE);
+    const ch = await svc.getCharacteristic(OTA.APP_WRITE_OTA);
+    await ch.writeValue(new TextEncoder().encode(key));   // plain ASCII, no frame
+    otaLog("enter OTA: " + key);
+    setT($("otaStatus"), "otaEnterSent");
+  } catch (e) {
+    setT($("otaStatus"), "otaErr", e.message);
+  } finally { $("btnOtaEnter").disabled = !state.mode; }
+};
+
+/* 2) Connect to the "otaotaota" bootloader and flash the chosen .hex. */
+$("btnOtaFlash").onclick = async () => {
+  const file = $("inOtaHex").files[0];
+  if (!file) { setT($("otaStatus"), "otaHexNeeded"); return; }
+  if (!("bluetooth" in navigator)) return;
+  const hexText = await file.text();
+
+  let dev;
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [OTA.SERVICE] }], optionalServices: [OTA.SERVICE] });
+  } catch (e) {
+    if (e.name !== "NotFoundError") setT($("otaStatus"), "otaPickFail", e.message);
+    return;
+  }
+
+  $("btnOtaFlash").disabled = true; otaBar(0);
+  const write = (ch, bytes) => ch.properties.writeWithoutResponse
+    ? ch.writeValueWithoutResponse(Uint8Array.from(bytes))
+    : ch.writeValueWithResponse(Uint8Array.from(bytes));
+  const writeRead = async (ch, bytes) => { await write(ch, bytes); return new Uint8Array((await ch.readValue()).buffer); };
+
+  try {
+    setT($("otaStatus"), "otaConnecting");
+    const gatt = await dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(OTA.SERVICE);
+    const ch = await svc.getCharacteristic(OTA.CHAR);
+
+    // image-info (0x84 0x12) -> 20-byte reply
+    const r = await writeRead(ch, [0x84, 0x12]);
+    if (!r || r.length !== 20) throw new Error("image-info");
+    const slot = r[0] === 1 ? "A" : r[0] === 2 ? "B" : "UNKNOWN";
+    const blockSize = r[6] * 256 + r[5];
+    const chip = (r[7] === 131 && r[8] === 0) ? "CH583" : (r[7] === 121 && r[8] === 0) ? "CH579"
+               : (r[7] === 115 && r[8] === 0) ? "CH573" : "UNKNOWN";
+    otaLog("image-info: " + D.hex(r));
+    setT($("otaStatus"), "otaInfoRead", slot, chip);
+    if (chip === "UNKNOWN") throw new Error(t("otaUnknownChip"));
+
+    const { data, startAddr } = OTA.parseHex(hexText);
+    otaLog(`hex: ${data.length} B @ 0x${startAddr.toString(16)}`);
+
+    // A/B bank legality (checkImageIllegal), CH583/CH573 path
+    if ((chip === "CH583" || chip === "CH573") && data.length >= 8) {
+      const imgOff = OTA.u32(data, 4);
+      const bad = (slot === "A" && imgOff > 229376) || (slot === "B" && imgOff < 229376)
+               || (slot === "A" && imgOff > 16384 && imgOff < 65536);
+      if (bad) throw new Error(t("otaImgBad"));
+    }
+    if (!blockSize) throw new Error("blockSize 0");
+
+    // erase (0x81)
+    setT($("otaStatus"), "otaErasing");
+    const nBlocks = Math.floor((data.length + blockSize - 1) / blockSize);
+    const er = await writeRead(ch, [0x81, 0x00, ...OTA.le16(Math.floor(startAddr / OTA.ADDR_BASE)), ...OTA.le16(nBlocks & 0xffff)]);
+    if (!er || er.length === 0 || er[0] !== 0) throw new Error("erase");
+    otaLog("erase ok, " + nBlocks + " blocks");
+
+    // program (0x80), then verify (0x82) — 16-byte chunks
+    for (const cmd of [0x80, 0x82]) {
+      const phase = cmd === 0x82 ? "verify" : "program";
+      for (let i = 0; i < data.length; i += 16) {
+        const n = Math.min(16, data.length - i);
+        const a = Math.floor((startAddr + i) / OTA.ADDR_BASE);
+        await write(ch, [cmd, n, ...OTA.le16(a), ...data.subarray(i, i + n)]);
+        const done = i + n; otaBar(done / data.length);
+        if (done % 2048 < 16 || done === data.length) setT($("otaStatus"), "otaFlashing", phase, Math.round(done / data.length * 100));
+      }
+      if (cmd === 0x82) {
+        await new Promise(res => setTimeout(res, 1000));
+        const vr = new Uint8Array((await ch.readValue()).buffer);
+        if (!vr || vr.length === 0 || vr[0] !== 0) throw new Error("verify");
+      }
+      otaLog(phase + " ok");
+    }
+
+    // end (0x83 0x12)
+    await write(ch, [0x83, 0x12]);
+    otaBar(1); setT($("otaStatus"), "otaDone"); otaLog("end");
+  } catch (e) {
+    setT($("otaStatus"), "otaErr", e.message); otaLog("ERROR: " + e.message);
+  } finally {
+    $("btnOtaFlash").disabled = false;
+    try { dev.gatt.disconnect(); } catch (_) {}
+  }
 };
 
 /* ===== Language switch ===== */
