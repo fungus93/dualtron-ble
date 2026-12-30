@@ -97,14 +97,14 @@ pre{height:200px;overflow:auto;margin:12px 0 0;padding:10px;background:#0b0d0f;b
   <pre id="log" tabindex="0" aria-label="Bluetooth günlüğü"></pre>
   <div class="row"><button id="copy">Günlüğü kopyala</button></div>
 </details>
-<p id="buildStamp">v8 · 2026-12-30 19:47</p>
+<p id="buildStamp">v9 · 2026-12-30 19:52</p>
 </main>
 
 <script>
 'use strict';
 const SERVICE = 0xFFE0, CHAR = 0xFFE1;
 const OP = {ON:0xAA, OFF:0xAB, COLOR:0x1E, BRIGHT:0x2A, WHITE:0x69, PRESET:0x2C, SPEED:0x03, AUTO:0x06,
-            IC:0x1C, SEQ:0x3C, COUNT:0x2D, NAME:0xBB, INFO:0x10, CHECK:0xD5};
+            IC:0x1C, SEQ:0x3C, COUNT:0x2D, NAME:0xBB, INFO:0x10};
 const ICS = ['SM16703','TM1804','UCS1903','WS2811','WS2801','SK6812','LPD6803','LPD8806','APA102','APA105','DMX512',
   'TM1914','TM1913','P9813','INK1003','P943S','P9411','P9413','TX1812','TX1813','GS8206','GS8208','SK9822','TM1814',
   'SK6812_RGBW','P9414','PG412'];
@@ -145,40 +145,25 @@ async function pump(){
     while (queue.size && chr) {
       const [key, data] = queue.entries().next().value;
       queue.delete(key);
-      log('→ ' + hex(data) + (ack ? '  (onaylı)' : ''));
-      await limit(write(chr, data), writeMs, 'Yazma onayı');
+      await write(chr, data);
       await sleep(GAP);
     }
   } catch (e) {
-    queue.clear(); writeError = e;
-    if (probing) log(`Yazma hatası, ${e.name}: ${e.message}`);
-    else status('Gönderilemedi: ' + e.message, true);
+    queue.clear();
+    status('Gönderilemedi: ' + e.message, true);
   }
   finally { pumping = false; }
 }
-/* Başlatma sırası cihaza ve Bluetooth sürücüsüne göre fark ediyor; hepsi ayrı bağlantıyla denenir. */
-const PLANS = [
-  // nRF Connect'in gerçek cihazda çalışan sırası: el sıkışma yok, bildirim yok, onaylı yazma.
-  // Onay gelmesi cihazın komutu aldığını kanıtlar, bu yüzden ayar yanıtı beklenmez.
-  {t:'2 sn bekle, yalnızca onaylı yaz',           pre:false, notify:false, ack:true,  wait:2000, trust:true},
-  {t:'2 sn bekle, yalnızca onaysız yaz',          pre:false, notify:false, ack:false, wait:2000},
-  {t:'el sıkışma, sonra bildirimi aç',            pre:true,  notify:true,  ack:false, wait:0},
-  {t:'bildirimi aç, 1,5 sn bekle, yaz',           pre:false, notify:true,  ack:false, wait:1500},
-  {t:'onaylı el sıkışma, sonra bildirimi aç',     pre:true,  notify:true,  ack:true,  wait:0},
-];
-const GAP = 100;          // SP110E hızlı yazmalarda bağlantıyı koparabiliyor
-const REST = 8000;        // Windows'un bağlantıyı bırakması, cihazın yeniden görünmesi için
-let ack = false, probing = false, writeError = null, writeMs = 8000, plan = null, notifying = false;
-function write(c, data){
-  if (!ack && c.writeValueWithoutResponse) return c.writeValueWithoutResponse(data);
-  if (c.writeValueWithResponse) return c.writeValueWithResponse(data);
-  return c.writeValue(data);
-}
-async function direct(c, bytes){
-  const d = Uint8Array.from(bytes), t = performance.now();
-  log('→ ' + hex(d) + (ack ? '  (onaylı)' : ''));
-  await limit(write(c, d), writeMs, 'Yazma');
-  log(`   yazıldı, ${Math.round(performance.now() - t)} ms`);
+/* Gerçek SP110E'de çalışan sıra: bağlan, 2 sn bekle, onaylı yaz.
+   El sıkışma göndermek ya da bağlanırken bildirimi açmak cihazı kilitliyor. */
+const SETTLE = 2000;
+const GAP = 100;          // hızlı yazmalar bağlantıyı koparabiliyor
+const REST = 8000;        // başarısız denemeden sonra cihazın yeniden görünmesi için
+const TRIES = 3;
+let writeMs = 8000, notifying = false;
+async function write(c, data){
+  log('→ ' + hex(data));
+  await limit(c.writeValueWithResponse ? c.writeValueWithResponse(data) : c.writeValue(data), writeMs, 'Yazma');
 }
 const cmd = (op, a=0, b=0, c=0) => { state.known = true; send([a, b, c, op], op); };
 
@@ -187,11 +172,9 @@ function onNotify(ev){
   const v = ev.target.value;
   const d = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   log('← ' + hex(d));
-  // 12 bayt: GET INFO, 13 bayt: CHECK DEVICE (başta sağlama baytı var)
-  const o = d.length === 12 ? 0 : d.length === 13 ? 1 : -1;
-  if (o < 0) return;
-  const info = {on:d[o]===1, preset:d[o+1], speed:d[o+2], bright:d[o+3], ic:d[o+4], seq:d[o+5],
-                count:(d[o+6]<<8)|d[o+7], r:d[o+8], g:d[o+9], b:d[o+10], w:d[o+11]};
+  if (d.length !== 12) return;
+  const info = {on:d[0]===1, preset:d[1], speed:d[2], bright:d[3], ic:d[4], seq:d[5],
+                count:(d[6]<<8)|d[7], r:d[8], g:d[9], b:d[10], w:d[11]};
   Object.assign(state, info, {known:true});
   fill();
   waiters.splice(0).forEach(f => f(info));
@@ -203,9 +186,7 @@ function ask(bytes, ms=1500){
     waiters.push(f); send(bytes);
   });
 }
-async function readInfo(){
-  return await ask([0,0,0,OP.INFO]) || await ask([0xD7,0xF3,0xA1,OP.CHECK]);
-}
+const readInfo = () => ask([0,0,0,OP.INFO]);
 
 /* ---------- bağlantı ---------- */
 function explain(e){
@@ -216,7 +197,7 @@ function explain(e){
   if (/adapter not available|bluetooth.*(off|disabled)/i.test(m)) return 'Bluetooth kapalı ya da adaptör yok.';
   if (/no services|service.*not found|no service/i.test(m)) return 'Cihazda FFE0 servisi yok. Seçilen cihaz SP110E olmayabilir.';
   if (/FFE0 servisi: zaman/.test(m)) return 'Cihaz bağlandı ama servislerini vermedi. Bluetooth’u kapatıp aç, SP110E’nin gücünü kesip ver, sonra yeniden dene.';
-  if (/^Yazma: zaman|^Yazma onayı|^Bildirim: zaman|already in progress/.test(m)) return 'Bağlantı kuruluyor ama cihaz hiçbir komuta yanıt vermiyor. Günlüğü kopyalayıp gönder.';
+  if (/^Yazma: zaman|already in progress/.test(m)) return 'Bağlantı kuruluyor ama cihaz hiçbir komuta yanıt vermiyor. Günlüğü kopyalayıp gönder.';
   if (/disconnected|connection|unreachable|range|timed? ?out|zaman/i.test(m)) return 'Cihaza ulaşılamadı. Telefondaki LED uygulamasını kapat, SP110E’nin gücünü kesip ver.';
   return 'Bağlanamadı.';
 }
@@ -244,25 +225,14 @@ async function connect(){
     busy = false; return ui();
   }
   wantConnected = true; ui();
-  let err = null, usable = null;
-  const order = plan ? [plan, ...PLANS.filter(p => p !== plan)] : PLANS;
-  for (let i = 0; i < order.length && wantConnected && !chr; i++) {
-    const p = order[i];
-    log(`--- Yöntem ${i+1}/${order.length}: ${p.t}`);
-    try {
-      if (await open(p, `yöntem ${i+1}/${order.length}`)) { plan = p; break; }
-      usable = usable || p;
-      log('Yazılabildi ama cihaz ayarlarını göndermedi');
-    } catch (e) { err = e; log(`Olmadı, ${e.name}: ${e.message}`); }
-    await drop();
-    if (i < order.length - 1) { status('Cihazın yeniden görünmesi bekleniyor…'); await rest(REST); }
-  }
-  // Hiçbir yöntem ayarları okuyamadı ama biri yazabildi: onunla bağlı kal.
-  if (!chr && usable && wantConnected) {
-    log('--- Ayar okumadan bağlanılıyor: ' + usable.t);
-    await rest(REST);
-    try { await open(usable, 'son deneme', true); plan = usable; }
-    catch (e) { err = e; await drop(); }
+  let err = null;
+  for (let i = 1; i <= TRIES && wantConnected && !chr; i++) {
+    try { await open(i > 1 ? ` (deneme ${i}/${TRIES})` : ''); }
+    catch (e) {
+      err = e; log(`Olmadı, ${e.name}: ${e.message}`);
+      await drop();
+      if (i < TRIES && wantConnected) { status('Cihazın yeniden görünmesi bekleniyor…'); await rest(REST); }
+    }
   }
   if (!chr && wantConnected) {
     wantConnected = false; $('logBox').open = true;
@@ -276,45 +246,24 @@ async function drop(){
 }
 async function rest(ms){ for (let t = 0; t < ms && wantConnected; t += 100) await sleep(100); }
 
-// true: ayarlar okundu. false: yazılabildi ama yanıt yok. Diğer durumlarda hata fırlatır.
-async function open(p, note, accept){
-  status(`Bağlanıyor… (${note})`);
-  ack = p.ack; writeError = null; notifying = false;
+async function open(note = ''){
+  status('Bağlanıyor…' + note);
+  notifying = false;
   const server = await limit(device.gatt.connect(), 12000, 'GATT bağlantısı');
   log('GATT bağlandı');
-  const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-  const tick = setInterval(() => { $('status').textContent = `Servisler okunuyor… ${secs()} sn (en fazla ${discoverMs/1000} sn, bekle)`; }, 1000);
-  let service;
-  try { service = await limit(server.getPrimaryService(SERVICE), discoverMs, 'FFE0 servisi'); }
-  finally { clearInterval(tick); }
+  const service = await limit(server.getPrimaryService(SERVICE), discoverMs, 'FFE0 servisi');
   const c = await limit(service.getCharacteristic(CHAR), 10000, 'FFE1');
-  const pr = c.properties || {};
-  log(`FFE1 bulundu (${secs()} sn): ` + ['read','write','writeWithoutResponse','notify'].filter(k => pr[k]).join(', '));
+  log('FFE1 bulundu');
   c.addEventListener('characteristicvaluechanged', onNotify);
-  probing = true;
-  try {
-    if (p.pre) {
-      await direct(c, [0xD7,0xF3,0xA1,OP.CHECK]); await sleep(GAP);
-      await direct(c, [0,0,0,OP.INFO]); await sleep(500);
-    }
-    if (p.notify) { await limit(c.startNotifications(), 6000, 'Bildirim'); notifying = true; log('Bildirim açıldı'); }
-    if (p.wait) await sleep(p.wait);
-    if (!p.pre) await direct(c, [0,0,0,OP.INFO]);
-    if (!wantConnected) { drop(); return true; }
-    if (!device.gatt.connected) throw Error('Device disconnected during setup');
-    chr = c;
-    $('name').value = device.name || '';
-    const info = p.notify ? await readInfo() : null;
-    if (writeError) throw writeError;
-    if (!chr) { if (!wantConnected) return true; throw Error('Device disconnected after setup'); }
-    if (info) { status((device.name || 'Cihaz') + ' bağlı'); ui(); return true; }
-    if (accept) { status((device.name || 'Cihaz') + ' bağlı, ama ayarları okunamıyor', true); ui(); }
-    if (p.trust) {
-      if (!state.known) state.on = true;
-      status((device.name || 'Cihaz') + ' bağlı'); ui(); return true;
-    }
-    return false;
-  } finally { probing = false; }
+  await sleep(SETTLE);
+  if (!wantConnected) return drop();
+  await write(c, Uint8Array.of(0, 0, 0, OP.INFO));   // onay gelmesi cihazın komut aldığını gösterir
+  if (!wantConnected) return drop();
+  if (!device.gatt.connected) throw Error('Device disconnected during setup');
+  chr = c;
+  $('name').value = device.name || '';
+  if (!state.known) state.on = true;
+  status((device.name || 'Cihaz') + ' bağlı'); ui();
 }
 async function onLost(){
   chr = null; queue.clear();
@@ -325,7 +274,7 @@ async function onLost(){
     status(`Bağlantı koptu, yeniden deneniyor (${i}/5)`);
     await sleep(700 * i);
     if (!wantConnected) break;
-    try { await open(plan || PLANS[0], `yeniden bağlanma ${i}`, true); if (chr) break; } catch (e) { log(e.message); await drop(); }
+    try { await open(); if (chr) break; } catch (e) { log(e.message); await drop(); }
   }
   busy = false;
   if (!chr && wantConnected) { wantConnected = false; status('Yeniden bağlanılamadı. Bağlan’a bas.', true); }
