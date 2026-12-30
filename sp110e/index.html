@@ -84,7 +84,7 @@ pre{height:200px;overflow:auto;margin:12px 0 0;padding:10px;background:#0b0d0f;b
   <div class="row"><label for="seq">Renk sırası</label><div class="inline"><select id="seq"></select><button id="seqW">Yaz</button></div></div>
   <div class="row"><label for="count">LED sayısı (1–1024)</label><div class="inline"><input type="number" id="count" min="1" max="1024" inputmode="numeric"><button id="countW">Yaz</button></div></div>
   <div class="row"><label for="name">Cihaz adı (en fazla 8 karakter, Türkçe harf yok). Yazınca cihaz yeniden başlar.</label><div class="inline"><input type="text" id="name" maxlength="8" autocomplete="off"><button id="nameW">Yaz</button></div></div>
-  <div class="row"><button id="refresh">Cihazdan yeniden oku</button></div>
+  <div class="row"><button id="refresh">Ayarları cihazdan oku</button></div>
 </details>
 
 <details>
@@ -97,7 +97,7 @@ pre{height:200px;overflow:auto;margin:12px 0 0;padding:10px;background:#0b0d0f;b
   <pre id="log" tabindex="0" aria-label="Bluetooth günlüğü"></pre>
   <div class="row"><button id="copy">Günlüğü kopyala</button></div>
 </details>
-<p id="buildStamp">v7 · 2026-12-30 19:35</p>
+<p id="buildStamp">v8 · 2026-12-30 19:47</p>
 </main>
 
 <script>
@@ -158,14 +158,17 @@ async function pump(){
 }
 /* Başlatma sırası cihaza ve Bluetooth sürücüsüne göre fark ediyor; hepsi ayrı bağlantıyla denenir. */
 const PLANS = [
-  {t:'el sıkışma, sonra bildirimi aç',           pre:true,  notify:true,  ack:false, wait:0},
-  {t:'el sıkışma, bildirim yok',                 pre:true,  notify:false, ack:false, wait:0},
-  {t:'bildirimi aç, 1,5 sn bekle, yaz',          pre:false, notify:true,  ack:false, wait:1500},
-  {t:'onaylı el sıkışma, sonra bildirimi aç',    pre:true,  notify:true,  ack:true,  wait:0},
+  // nRF Connect'in gerçek cihazda çalışan sırası: el sıkışma yok, bildirim yok, onaylı yazma.
+  // Onay gelmesi cihazın komutu aldığını kanıtlar, bu yüzden ayar yanıtı beklenmez.
+  {t:'2 sn bekle, yalnızca onaylı yaz',           pre:false, notify:false, ack:true,  wait:2000, trust:true},
+  {t:'2 sn bekle, yalnızca onaysız yaz',          pre:false, notify:false, ack:false, wait:2000},
+  {t:'el sıkışma, sonra bildirimi aç',            pre:true,  notify:true,  ack:false, wait:0},
+  {t:'bildirimi aç, 1,5 sn bekle, yaz',           pre:false, notify:true,  ack:false, wait:1500},
+  {t:'onaylı el sıkışma, sonra bildirimi aç',     pre:true,  notify:true,  ack:true,  wait:0},
 ];
 const GAP = 100;          // SP110E hızlı yazmalarda bağlantıyı koparabiliyor
 const REST = 8000;        // Windows'un bağlantıyı bırakması, cihazın yeniden görünmesi için
-let ack = false, probing = false, writeError = null, writeMs = 4000, plan = null;
+let ack = false, probing = false, writeError = null, writeMs = 8000, plan = null, notifying = false;
 function write(c, data){
   if (!ack && c.writeValueWithoutResponse) return c.writeValueWithoutResponse(data);
   if (c.writeValueWithResponse) return c.writeValueWithResponse(data);
@@ -177,7 +180,7 @@ async function direct(c, bytes){
   await limit(write(c, d), writeMs, 'Yazma');
   log(`   yazıldı, ${Math.round(performance.now() - t)} ms`);
 }
-const cmd = (op, a=0, b=0, c=0) => send([a, b, c, op], op);
+const cmd = (op, a=0, b=0, c=0) => { state.known = true; send([a, b, c, op], op); };
 
 /* ---------- cihazdan okuma ---------- */
 function onNotify(ev){
@@ -276,7 +279,7 @@ async function rest(ms){ for (let t = 0; t < ms && wantConnected; t += 100) awai
 // true: ayarlar okundu. false: yazılabildi ama yanıt yok. Diğer durumlarda hata fırlatır.
 async function open(p, note, accept){
   status(`Bağlanıyor… (${note})`);
-  ack = p.ack; writeError = null;
+  ack = p.ack; writeError = null; notifying = false;
   const server = await limit(device.gatt.connect(), 12000, 'GATT bağlantısı');
   log('GATT bağlandı');
   const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
@@ -294,7 +297,7 @@ async function open(p, note, accept){
       await direct(c, [0xD7,0xF3,0xA1,OP.CHECK]); await sleep(GAP);
       await direct(c, [0,0,0,OP.INFO]); await sleep(500);
     }
-    if (p.notify) { await limit(c.startNotifications(), 6000, 'Bildirim'); log('Bildirim açıldı'); }
+    if (p.notify) { await limit(c.startNotifications(), 6000, 'Bildirim'); notifying = true; log('Bildirim açıldı'); }
     if (p.wait) await sleep(p.wait);
     if (!p.pre) await direct(c, [0,0,0,OP.INFO]);
     if (!wantConnected) { drop(); return true; }
@@ -306,6 +309,10 @@ async function open(p, note, accept){
     if (!chr) { if (!wantConnected) return true; throw Error('Device disconnected after setup'); }
     if (info) { status((device.name || 'Cihaz') + ' bağlı'); ui(); return true; }
     if (accept) { status((device.name || 'Cihaz') + ' bağlı, ama ayarları okunamıyor', true); ui(); }
+    if (p.trust) {
+      if (!state.known) state.on = true;
+      status((device.name || 'Cihaz') + ' bağlı'); ui(); return true;
+    }
     return false;
   } finally { probing = false; }
 }
@@ -370,7 +377,9 @@ function setPreset(n){
 }
 // Ayarı yazar, sonra cihazdan geri okuyup karşılaştırır.
 async function writeSetting(label, field, value, bytes){
-  send(bytes); await sleep(200);
+  send(bytes);
+  if (!notifying) return status(`${label} gönderildi`);
+  await sleep(200);
   const info = await ask([0,0,0,OP.INFO]);
   if (!info) status(`${label} gönderildi, cihazdan doğrulanamadı`, true);
   else if (info[field] === value) status(`${label} yazıldı ve doğrulandı`);
@@ -394,7 +403,16 @@ $('preset').onchange = e => setPreset(+e.target.value);
 $('prev').onclick = () => { const v = +$('preset').value; setPreset(v <= 1 ? 120 : v - 1); };
 $('next').onclick = () => { const v = +$('preset').value; setPreset(v >= 120 ? 1 : v + 1); };
 $('auto').onclick = () => { state.preset = 0; cmd(OP.AUTO); draw(); };
-$('refresh').onclick = async () => { const i = await readInfo(); status(i ? 'Ayarlar okundu' : 'Cihaz yanıt vermedi', !i); };
+$('refresh').onclick = async () => {
+  if (!chr) return;
+  if (!notifying) {
+    log('Bildirim açılıyor');
+    try { await limit(chr.startNotifications(), 6000, 'Bildirim'); notifying = true; }
+    catch (e) { return status('Ayarlar okunamadı: ' + e.message, true); }
+  }
+  const i = await readInfo();
+  status(i ? 'Ayarlar okundu' : 'Cihaz ayarlarını göndermedi', !i);
+};
 $('icW').onclick  = () => { const v = +$('ic').value;  writeSetting('LED entegresi', 'ic', v, [v,0,0,OP.IC]); };
 $('seqW').onclick = () => { const v = +$('seq').value; writeSetting('Renk sırası', 'seq', v, [v,0,0,OP.SEQ]); };
 $('countW').onclick = () => {
