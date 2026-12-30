@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>SP110E Kumanda</title>
+<style>
+:root{--bg:#14171a;--panel:#1d2226;--line:#343c42;--text:#eef1f2;--dim:#a3afb6;--accent:#ffb547;--bad:#ff8a7a;--led:255,255,255}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:600px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:12px;justify-content:space-between}
+h1{font-size:20px;margin:0}
+h2{font-size:16px;margin:0 0 14px}
+#status{color:var(--dim);font-size:14px;margin:0;overflow-wrap:anywhere}
+#status.bad{color:var(--bad)}
+.strip{display:flex;justify-content:space-between;background:#0b0d0f;border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:18px 0 6px}
+.strip i{width:12px;height:12px;border-radius:3px;background:rgba(var(--led),var(--lum,0));outline:1px solid #2a3136}
+#mode{color:var(--dim);font-size:14px;margin:0 0 18px;font-variant-numeric:tabular-nums}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+fieldset:disabled{opacity:.45}
+label{display:block;font-size:14px;color:var(--dim)}
+.row{margin-top:14px}
+.row:first-child{margin-top:0}
+.top{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
+output{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--accent)}
+input[type=color]{width:100%;height:48px;padding:3px;background:none;border:1px solid var(--line);border-radius:8px}
+input[type=text],input[type=number],select{width:100%;min-width:0;height:44px;padding:0 12px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+button{font:inherit;min-height:44px;padding:8px 14px;color:var(--text);background:#2a3136;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--dim)}
+button:disabled{cursor:default}
+.main{background:var(--accent);border-color:var(--accent);color:#1b1305;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.inline{display:flex;gap:8px;margin-top:4px}
+.inline>:first-child:not(button){flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.check{display:flex;gap:8px;align-items:center;margin-top:14px;min-height:32px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.power{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#buildStamp{color:var(--dim);font-size:12px;text-align:right;margin:16px 0 0}
+summary{cursor:pointer;font-weight:600}
+pre{height:200px;overflow:auto;margin:12px 0 0;padding:10px;background:#0b0d0f;border-radius:6px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>SP110E Kumanda</h1><p id="status" role="status">Bağlı değil</p></div>
+  <button id="connect" class="main">Bağlan</button>
+</header>
+<label class="check" id="allWrap"><input type="checkbox" id="all" checked> Tüm Bluetooth cihazlarını listele</label>
+
+<div class="strip" id="strip" aria-hidden="true"></div>
+<p id="mode">Cihaz bilgisi yok</p>
+
+<fieldset id="controls" disabled>
+<section>
+  <div class="power"><button id="on">Aç</button><button id="off">Kapat</button></div>
+  <div class="row"><div class="top"><label for="bright">Parlaklık</label><output id="brightO">255</output></div><input type="range" id="bright" min="0" max="255" value="255"></div>
+</section>
+
+<section>
+  <h2>Sabit renk</h2>
+  <label for="color">Renk seç</label><input type="color" id="color" value="#ffffff">
+  <div class="chips" id="colors"></div>
+  <div class="row"><div class="top"><label for="white">Beyaz kanal (yalnızca RGBW şerit)</label><output id="whiteO">0</output></div><input type="range" id="white" min="0" max="255" value="0"></div>
+</section>
+
+<section>
+  <h2>Efekt</h2>
+  <label for="preset">Efekt numarası (1–120)</label>
+  <div class="inline"><input type="number" id="preset" min="1" max="120" value="1" inputmode="numeric"><button id="prev" aria-label="Önceki efekt">−</button><button id="next" aria-label="Sonraki efekt">+</button><button id="auto">Otomatik</button></div>
+  <div class="chips" id="presets"></div>
+  <div class="row"><div class="top"><label for="speed">Hız</label><output id="speedO">128</output></div><input type="range" id="speed" min="0" max="255" value="128"></div>
+</section>
+
+<details>
+  <summary>Şerit ve cihaz ayarları</summary>
+  <div class="row"><label for="ic">LED entegresi</label><div class="inline"><select id="ic"></select><button id="icW">Yaz</button></div></div>
+  <div class="row"><label for="seq">Renk sırası</label><div class="inline"><select id="seq"></select><button id="seqW">Yaz</button></div></div>
+  <div class="row"><label for="count">LED sayısı (1–1024)</label><div class="inline"><input type="number" id="count" min="1" max="1024" inputmode="numeric"><button id="countW">Yaz</button></div></div>
+  <div class="row"><label for="name">Cihaz adı (en fazla 8 karakter, Türkçe harf yok). Yazınca cihaz yeniden başlar.</label><div class="inline"><input type="text" id="name" maxlength="8" autocomplete="off"><button id="nameW">Yaz</button></div></div>
+  <div class="row"><button id="refresh">Cihazdan yeniden oku</button></div>
+</details>
+
+<details>
+  <summary>Ham komut</summary>
+  <div class="row"><label for="raw">Hex komut (örnek: 00 00 00 10)</label><div class="inline"><input type="text" id="raw" autocomplete="off" spellcheck="false"><button id="rawW">Gönder</button></div></div>
+</details>
+</fieldset>
+<details id="logBox">
+  <summary>Bağlantı günlüğü</summary>
+  <pre id="log" tabindex="0" aria-label="Bluetooth günlüğü"></pre>
+  <div class="row"><button id="copy">Günlüğü kopyala</button></div>
+</details>
+<p id="buildStamp">v7 · 2026-12-30 19:35</p>
+</main>
+
+<script>
+'use strict';
+const SERVICE = 0xFFE0, CHAR = 0xFFE1;
+const OP = {ON:0xAA, OFF:0xAB, COLOR:0x1E, BRIGHT:0x2A, WHITE:0x69, PRESET:0x2C, SPEED:0x03, AUTO:0x06,
+            IC:0x1C, SEQ:0x3C, COUNT:0x2D, NAME:0xBB, INFO:0x10, CHECK:0xD5};
+const ICS = ['SM16703','TM1804','UCS1903','WS2811','WS2801','SK6812','LPD6803','LPD8806','APA102','APA105','DMX512',
+  'TM1914','TM1913','P9813','INK1003','P943S','P9411','P9413','TX1812','TX1813','GS8206','GS8208','SK9822','TM1814',
+  'SK6812_RGBW','P9414','PG412'];
+const SEQS = ['RGB','RBG','GRB','GBR','BRG','BGR'];
+const PRESETS = {1:'Gökkuşağı 1',2:'Gökkuşağı 2',3:'Gökkuşağı akış',4:'Gökkuşağı ters',5:'Kırmızı akış',6:'Yeşil akış',7:'Mavi akış',8:'Sarı akış'};
+const COLORS = {'Kırmızı':'#ff0000','Yeşil':'#00ff00','Mavi':'#0000ff','Sıcak':'#f27405','Beyaz':'#ffffff'};
+
+const NO_BT = 'Bu tarayıcıda Web Bluetooth yok. Chrome veya Edge, iPhone’da Bluefy kullan.';
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = a => [...a].map(b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+
+let discoverMs = 45000; // Windows'ta servis keşfi uzun sürebilir
+let device = null, chr = null, wantConnected = false, busy = false, waiters = [];
+const state = {on:false, preset:121, speed:128, bright:255, r:255, g:255, b:255, w:0, known:false};
+
+/* ---------- günlük / durum ---------- */
+function log(t){
+  const el = $('log');
+  el.textContent = (el.textContent + new Date().toLocaleTimeString('tr-TR') + '  ' + t + '\n').slice(-12000);
+  el.scrollTop = el.scrollHeight;
+}
+function status(t, bad){ $('status').textContent = t; $('status').classList.toggle('bad', !!bad); log(t); }
+
+/* ---------- gönderme kuyruğu: aynı türden bekleyen komutun yalnızca sonuncusu gider ---------- */
+const queue = new Map(); let pumping = false;
+function send(bytes, key){
+  if (!chr) return;
+  key = key ?? Symbol();
+  queue.delete(key); queue.set(key, Uint8Array.from(bytes));
+  pump();
+}
+async function pump(){
+  if (pumping) return;
+  pumping = true;
+  try {
+    while (queue.size && chr) {
+      const [key, data] = queue.entries().next().value;
+      queue.delete(key);
+      log('→ ' + hex(data) + (ack ? '  (onaylı)' : ''));
+      await limit(write(chr, data), writeMs, 'Yazma onayı');
+      await sleep(GAP);
+    }
+  } catch (e) {
+    queue.clear(); writeError = e;
+    if (probing) log(`Yazma hatası, ${e.name}: ${e.message}`);
+    else status('Gönderilemedi: ' + e.message, true);
+  }
+  finally { pumping = false; }
+}
+/* Başlatma sırası cihaza ve Bluetooth sürücüsüne göre fark ediyor; hepsi ayrı bağlantıyla denenir. */
+const PLANS = [
+  {t:'el sıkışma, sonra bildirimi aç',           pre:true,  notify:true,  ack:false, wait:0},
+  {t:'el sıkışma, bildirim yok',                 pre:true,  notify:false, ack:false, wait:0},
+  {t:'bildirimi aç, 1,5 sn bekle, yaz',          pre:false, notify:true,  ack:false, wait:1500},
+  {t:'onaylı el sıkışma, sonra bildirimi aç',    pre:true,  notify:true,  ack:true,  wait:0},
+];
+const GAP = 100;          // SP110E hızlı yazmalarda bağlantıyı koparabiliyor
+const REST = 8000;        // Windows'un bağlantıyı bırakması, cihazın yeniden görünmesi için
+let ack = false, probing = false, writeError = null, writeMs = 4000, plan = null;
+function write(c, data){
+  if (!ack && c.writeValueWithoutResponse) return c.writeValueWithoutResponse(data);
+  if (c.writeValueWithResponse) return c.writeValueWithResponse(data);
+  return c.writeValue(data);
+}
+async function direct(c, bytes){
+  const d = Uint8Array.from(bytes), t = performance.now();
+  log('→ ' + hex(d) + (ack ? '  (onaylı)' : ''));
+  await limit(write(c, d), writeMs, 'Yazma');
+  log(`   yazıldı, ${Math.round(performance.now() - t)} ms`);
+}
+const cmd = (op, a=0, b=0, c=0) => send([a, b, c, op], op);
+
+/* ---------- cihazdan okuma ---------- */
+function onNotify(ev){
+  const v = ev.target.value;
+  const d = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  log('← ' + hex(d));
+  // 12 bayt: GET INFO, 13 bayt: CHECK DEVICE (başta sağlama baytı var)
+  const o = d.length === 12 ? 0 : d.length === 13 ? 1 : -1;
+  if (o < 0) return;
+  const info = {on:d[o]===1, preset:d[o+1], speed:d[o+2], bright:d[o+3], ic:d[o+4], seq:d[o+5],
+                count:(d[o+6]<<8)|d[o+7], r:d[o+8], g:d[o+9], b:d[o+10], w:d[o+11]};
+  Object.assign(state, info, {known:true});
+  fill();
+  waiters.splice(0).forEach(f => f(info));
+}
+function ask(bytes, ms=1500){
+  return new Promise(res => {
+    const f = i => { clearTimeout(t); res(i); };
+    const t = setTimeout(() => { waiters = waiters.filter(x => x !== f); res(null); }, ms);
+    waiters.push(f); send(bytes);
+  });
+}
+async function readInfo(){
+  return await ask([0,0,0,OP.INFO]) || await ask([0xD7,0xF3,0xA1,OP.CHECK]);
+}
+
+/* ---------- bağlantı ---------- */
+function explain(e){
+  const m = e.message || '';
+  if (e.name === 'SecurityError' || /permissions policy/i.test(m)) return window.top !== window.self
+    ? 'Önizleme penceresinde Bluetooth kapalı. Dosyayı indirip doğrudan Chrome’da aç.'
+    : 'Tarayıcı Bluetooth erişimine izin vermedi. Dosyayı Chrome’da ya da HTTPS adresinden aç.';
+  if (/adapter not available|bluetooth.*(off|disabled)/i.test(m)) return 'Bluetooth kapalı ya da adaptör yok.';
+  if (/no services|service.*not found|no service/i.test(m)) return 'Cihazda FFE0 servisi yok. Seçilen cihaz SP110E olmayabilir.';
+  if (/FFE0 servisi: zaman/.test(m)) return 'Cihaz bağlandı ama servislerini vermedi. Bluetooth’u kapatıp aç, SP110E’nin gücünü kesip ver, sonra yeniden dene.';
+  if (/^Yazma: zaman|^Yazma onayı|^Bildirim: zaman|already in progress/.test(m)) return 'Bağlantı kuruluyor ama cihaz hiçbir komuta yanıt vermiyor. Günlüğü kopyalayıp gönder.';
+  if (/disconnected|connection|unreachable|range|timed? ?out|zaman/i.test(m)) return 'Cihaza ulaşılamadı. Telefondaki LED uygulamasını kapat, SP110E’nin gücünü kesip ver.';
+  return 'Bağlanamadı.';
+}
+const limit = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(Error(what + ': zaman aşımı')), ms))]).finally(() => clearTimeout(t)); };
+
+async function connect(){
+  if (!navigator.bluetooth) return status(NO_BT, true);
+  busy = true; ui();
+  try {
+    const optionalServices = [SERVICE];
+    log('Cihaz seçimi açılıyor');
+    const picked = await navigator.bluetooth.requestDevice($('all').checked
+      ? {acceptAllDevices:true, optionalServices}
+      : {filters:[{namePrefix:'SP1'},{services:[SERVICE]}], optionalServices});
+    log('Seçilen: ' + (picked.name || 'adsız cihaz'));
+    if (picked !== device) {
+      device?.removeEventListener('gattserverdisconnected', onLost);
+      device = picked;
+      device.addEventListener('gattserverdisconnected', onLost);
+    }
+  } catch (e) {
+    log(`${e.name}: ${e.message}`);
+    if (e.name === 'NotFoundError' && !/adapter/i.test(e.message)) status('Cihaz seçilmedi');
+    else { status(explain(e), true); $('logBox').open = true; }
+    busy = false; return ui();
+  }
+  wantConnected = true; ui();
+  let err = null, usable = null;
+  const order = plan ? [plan, ...PLANS.filter(p => p !== plan)] : PLANS;
+  for (let i = 0; i < order.length && wantConnected && !chr; i++) {
+    const p = order[i];
+    log(`--- Yöntem ${i+1}/${order.length}: ${p.t}`);
+    try {
+      if (await open(p, `yöntem ${i+1}/${order.length}`)) { plan = p; break; }
+      usable = usable || p;
+      log('Yazılabildi ama cihaz ayarlarını göndermedi');
+    } catch (e) { err = e; log(`Olmadı, ${e.name}: ${e.message}`); }
+    await drop();
+    if (i < order.length - 1) { status('Cihazın yeniden görünmesi bekleniyor…'); await rest(REST); }
+  }
+  // Hiçbir yöntem ayarları okuyamadı ama biri yazabildi: onunla bağlı kal.
+  if (!chr && usable && wantConnected) {
+    log('--- Ayar okumadan bağlanılıyor: ' + usable.t);
+    await rest(REST);
+    try { await open(usable, 'son deneme', true); plan = usable; }
+    catch (e) { err = e; await drop(); }
+  }
+  if (!chr && wantConnected) {
+    wantConnected = false; $('logBox').open = true;
+    status(explain(err || Error('disconnected')), true);
+  }
+  busy = false; ui();
+}
+async function drop(){
+  chr = null; queue.clear();
+  if (device.gatt.connected) device.gatt.disconnect();
+}
+async function rest(ms){ for (let t = 0; t < ms && wantConnected; t += 100) await sleep(100); }
+
+// true: ayarlar okundu. false: yazılabildi ama yanıt yok. Diğer durumlarda hata fırlatır.
+async function open(p, note, accept){
+  status(`Bağlanıyor… (${note})`);
+  ack = p.ack; writeError = null;
+  const server = await limit(device.gatt.connect(), 12000, 'GATT bağlantısı');
+  log('GATT bağlandı');
+  const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
+  const tick = setInterval(() => { $('status').textContent = `Servisler okunuyor… ${secs()} sn (en fazla ${discoverMs/1000} sn, bekle)`; }, 1000);
+  let service;
+  try { service = await limit(server.getPrimaryService(SERVICE), discoverMs, 'FFE0 servisi'); }
+  finally { clearInterval(tick); }
+  const c = await limit(service.getCharacteristic(CHAR), 10000, 'FFE1');
+  const pr = c.properties || {};
+  log(`FFE1 bulundu (${secs()} sn): ` + ['read','write','writeWithoutResponse','notify'].filter(k => pr[k]).join(', '));
+  c.addEventListener('characteristicvaluechanged', onNotify);
+  probing = true;
+  try {
+    if (p.pre) {
+      await direct(c, [0xD7,0xF3,0xA1,OP.CHECK]); await sleep(GAP);
+      await direct(c, [0,0,0,OP.INFO]); await sleep(500);
+    }
+    if (p.notify) { await limit(c.startNotifications(), 6000, 'Bildirim'); log('Bildirim açıldı'); }
+    if (p.wait) await sleep(p.wait);
+    if (!p.pre) await direct(c, [0,0,0,OP.INFO]);
+    if (!wantConnected) { drop(); return true; }
+    if (!device.gatt.connected) throw Error('Device disconnected during setup');
+    chr = c;
+    $('name').value = device.name || '';
+    const info = p.notify ? await readInfo() : null;
+    if (writeError) throw writeError;
+    if (!chr) { if (!wantConnected) return true; throw Error('Device disconnected after setup'); }
+    if (info) { status((device.name || 'Cihaz') + ' bağlı'); ui(); return true; }
+    if (accept) { status((device.name || 'Cihaz') + ' bağlı, ama ayarları okunamıyor', true); ui(); }
+    return false;
+  } finally { probing = false; }
+}
+async function onLost(){
+  chr = null; queue.clear();
+  log('Bağlantı kapandı');
+  if (!wantConnected || busy) return ui();
+  busy = true; ui();
+  for (let i = 1; i <= 5 && wantConnected; i++) {
+    status(`Bağlantı koptu, yeniden deneniyor (${i}/5)`);
+    await sleep(700 * i);
+    if (!wantConnected) break;
+    try { await open(plan || PLANS[0], `yeniden bağlanma ${i}`, true); if (chr) break; } catch (e) { log(e.message); await drop(); }
+  }
+  busy = false;
+  if (!chr && wantConnected) { wantConnected = false; status('Yeniden bağlanılamadı. Bağlan’a bas.', true); }
+  ui();
+}
+function disconnect(){
+  wantConnected = false; queue.clear(); chr = null;
+  if (device?.gatt.connected) device.gatt.disconnect();
+  status('Bağlı değil'); ui();
+}
+
+/* ---------- arayüz ---------- */
+function ui(){
+  $('controls').disabled = !chr;
+  const live = chr || wantConnected;
+  $('connect').textContent = chr ? 'Bağlantıyı kes' : live ? 'Vazgeç' : busy ? 'Bekleniyor…' : 'Bağlan';
+  $('connect').disabled = busy && !live;
+  $('allWrap').hidden = !!live;
+  draw();
+}
+function draw(){
+  const s = state, still = s.preset === 121;
+  const st = $('strip').style;
+  st.setProperty('--led', still ? `${s.r},${s.g},${s.b}` : '255,181,71');
+  st.setProperty('--lum', chr && s.on ? (0.15 + 0.85 * s.bright / 255).toFixed(2) : 0);
+  $('mode').textContent = !chr || !s.known ? 'Cihaz bilgisi yok'
+    : !s.on ? 'Kapalı'
+    : s.preset === 0 ? 'Otomatik geçiş'
+    : still ? `Sabit renk ${s.r}, ${s.g}, ${s.b}`
+    : `Efekt ${s.preset}${PRESETS[s.preset] ? ' · ' + PRESETS[s.preset] : ''}`;
+}
+function fill(){
+  const s = state, set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  for (const [id, v] of [['bright',s.bright],['speed',s.speed],['white',s.w]]) { set(id, v); $(id+'O').value = $(id).value; }
+  set('color', '#' + [s.r,s.g,s.b].map(x => x.toString(16).padStart(2,'0')).join(''));
+  if (s.preset >= 1 && s.preset <= 120) set('preset', s.preset);
+  $('ic').value = s.ic; $('seq').value = s.seq; set('count', s.count);
+  draw();
+}
+function setColor(h){
+  const n = parseInt(h.slice(1), 16);
+  Object.assign(state, {r:n>>16, g:(n>>8)&255, b:n&255, preset:121});
+  cmd(OP.COLOR, state.r, state.g, state.b); draw();
+}
+function setPreset(n){
+  n = clamp(Math.round(n) || 1, 1, 120);
+  $('preset').value = n; state.preset = n;
+  cmd(OP.PRESET, n); draw();
+}
+// Ayarı yazar, sonra cihazdan geri okuyup karşılaştırır.
+async function writeSetting(label, field, value, bytes){
+  send(bytes); await sleep(200);
+  const info = await ask([0,0,0,OP.INFO]);
+  if (!info) status(`${label} gönderildi, cihazdan doğrulanamadı`, true);
+  else if (info[field] === value) status(`${label} yazıldı ve doğrulandı`);
+  else status(`${label} yazılamadı, cihazdaki değer değişmedi`, true);
+}
+
+ICS.forEach((n,i) => $('ic').add(new Option(n, i)));
+SEQS.forEach((n,i) => $('seq').add(new Option(n, i)));
+for (let i = 0; i < 16; i++) $('strip').append(document.createElement('i'));
+function chip(box, text, fn){ const b = document.createElement('button'); b.textContent = text; b.onclick = fn; $(box).append(b); }
+for (const [n,h] of Object.entries(COLORS)) chip('colors', n, () => { $('color').value = h; setColor(h); });
+for (const [i,n] of Object.entries(PRESETS)) chip('presets', n, () => setPreset(+i));
+
+$('connect').onclick = () => chr || wantConnected ? disconnect() : connect();
+$('on').onclick  = () => { state.on = true;  cmd(OP.ON, 0);  draw(); };
+$('off').onclick = () => { state.on = false; cmd(OP.OFF, 0); draw(); };
+for (const [id, op, f] of [['bright',OP.BRIGHT,'bright'],['speed',OP.SPEED,'speed'],['white',OP.WHITE,'w']])
+  $(id).oninput = e => { const v = +e.target.value; state[f] = v; $(id+'O').value = v; cmd(op, v); draw(); };
+$('color').oninput = e => setColor(e.target.value);
+$('preset').onchange = e => setPreset(+e.target.value);
+$('prev').onclick = () => { const v = +$('preset').value; setPreset(v <= 1 ? 120 : v - 1); };
+$('next').onclick = () => { const v = +$('preset').value; setPreset(v >= 120 ? 1 : v + 1); };
+$('auto').onclick = () => { state.preset = 0; cmd(OP.AUTO); draw(); };
+$('refresh').onclick = async () => { const i = await readInfo(); status(i ? 'Ayarlar okundu' : 'Cihaz yanıt vermedi', !i); };
+$('icW').onclick  = () => { const v = +$('ic').value;  writeSetting('LED entegresi', 'ic', v, [v,0,0,OP.IC]); };
+$('seqW').onclick = () => { const v = +$('seq').value; writeSetting('Renk sırası', 'seq', v, [v,0,0,OP.SEQ]); };
+$('countW').onclick = () => {
+  const v = Number($('count').value);
+  if (!Number.isInteger(v) || v < 1 || v > 1024) return status('LED sayısı 1 ile 1024 arasında olmalı', true);
+  writeSetting('LED sayısı', 'count', v, [v >> 8, v & 255, 0, OP.COUNT]);
+};
+$('nameW').onclick = () => {
+  const n = $('name').value.trim();
+  if (!/^[\x21-\x7e][\x20-\x7e]{0,7}$/.test(n)) return status('Ad 1–8 karakter olmalı; Türkçe harf kullanma', true);
+  // Kısa adlar 8 bayta boşlukla tamamlanır.
+  send([8,0,0,OP.NAME, ...[...n.padEnd(8,' ')].map(c => c.charCodeAt(0))]);
+  status('Ad gönderildi, cihaz yeniden başlıyor');
+};
+$('rawW').onclick = () => {
+  const t = $('raw').value.replace(/[\s:-]/g, '');
+  if (!/^([\da-f]{2}){1,20}$/i.test(t)) return status('Geçersiz hex: 1–20 bayt, çift haneli yaz', true);
+  send(t.match(/../g).map(x => parseInt(x, 16)));
+};
+$('raw').onkeydown = e => { if (e.key === 'Enter') $('rawW').click(); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('log').textContent); $('copy').textContent = 'Kopyalandı'; }
+  catch { getSelection().selectAllChildren($('log')); $('copy').textContent = 'Seçildi, Ctrl+C ile kopyala'; }
+  setTimeout(() => $('copy').textContent = 'Günlüğü kopyala', 2000);
+};
+log($('buildStamp').textContent + ' · ' + navigator.userAgent);
+if (!navigator.bluetooth) status(NO_BT, true);
+else if (window.top !== window.self) status('Önizleme penceresinde Bluetooth çalışmaz. Dosyayı indirip doğrudan Chrome’da aç.', true);
+else navigator.bluetooth.getAvailability?.().then(ok => { if (!ok) status('Bluetooth kapalı ya da adaptör yok.', true); }).catch(() => {});
+ui();
+</script>
+</body>
+</html>
